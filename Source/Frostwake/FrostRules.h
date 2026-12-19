@@ -6,7 +6,7 @@
 // after validating distance, line of sight and the connection's player slot.
 namespace Frost
 {
-constexpr int Size = 96;
+constexpr int Size = 224;
 static_assert(sizeof(int) == 4, "Frostwake needs 32-bit words");
 
 // Presentation contract:
@@ -18,7 +18,8 @@ static_assert(sizeof(int) == 4, "Frostwake needs 32-bit words");
 //   48 shutter clock; 50 relays done; 57 dispatch clock; 68 brake clock
 //   70..75 bell log in performance order. All clocks use a fixed 10 Hz.
 enum System { Foundry = 1, Belfry = 2, Yard = 4, Survey = 8, Relay = 16, Rescue = 32 };
-constexpr int Ready = Foundry | Belfry | Yard | Survey | Relay;
+constexpr int CoreSystems = Foundry | Belfry | Yard | Survey | Relay;
+constexpr int Ready = 4063; // all eleven systems, excluding the brake bit
 
 namespace Detail
 {

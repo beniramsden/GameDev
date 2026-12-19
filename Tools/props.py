@@ -41,6 +41,9 @@ def build(s):
     scales(s)
     bells(s)
     scopes(s)
+    dispatch(s)
+    brakes(s)
+    railway(s)
     for i, (title, x, y, *_) in enumerate(PEOPLE, 1):
         s.hot(i, x, y, 1.45, title)
     for i, (title, x, y) in enumerate(PIPES, 10):
@@ -116,7 +119,7 @@ def person(f, i, coat, accent, skin, hair):
     if not player:
         # A square collision core approximates coat and shoulders. The sleeves,
         # carried tools and shadow are strictly cosmetic.
-        f.box(0, 0, .91, .39, .48, 1.07, coat, solid=True)
+        f.box(0, 0, 1.05, .292, .338, .77, coat, solid=True)
         f.cyl(0, 0, .019, .76, .77, .02, BASE)
         f.cyl(0, 0, .033, .606, .606, .016, COPPER)
     for sign, a, b in ((1, 'L', 'A'), (-1, 'R', 'B')):
@@ -207,7 +210,7 @@ def person(f, i, coat, accent, skin, hair):
             f.box(-.391, yy, 1.183, .027, .041, .428, leather)
         lantern(f.at(-.351, 0, .925), .074)
     if player or i in (1, 3, 5, 7):
-        lantern(f.at(.164, .34, .664))
+        lantern(f.at(.164, .34, .664, tag=f.tag+':A' if player else ''))
     if i == 2 and not player:
         f.box(.239, 0, .851, .043, .35, .561, accent)
         f.cyl(.165, .337, .75, .069, .069, .697, PINE)
@@ -440,3 +443,247 @@ def scopes(s):
                 t.cyl(0, along*cos(radians(24)), 1.661+along*sin(radians(24)),
                       diameter, diameter, length, colour, roll=-66, glow=.52 if colour == FROST else 0)
         f.light(0, -.516, 1.73, 3.51, .42)
+
+
+def effigy(f, i, color):
+    """Six carved finials identify the posts even without the HUD."""
+    if i == 0:
+        f.cyl(0, 0, .129, .127, .127, .254, PINE)
+        for k in range(3):
+            diameter = .761-.139*k
+            f.cone(0, 0, .366+.19*k, diameter, diameter, .467, color)
+            f.cone(0, 0, .479+.19*k, diameter*.673, diameter*.673, .322, SNOW)
+    elif i == 1:
+        f.cyl(0, 0, .289, .361, .361, .582, color)
+        f.cone(0, 0, .731, .567, .567, .361, RED)
+        f.box(0, -.18, .17, .12, .033, .243, BEAM)
+        for angle in (37, 127, 217, 307):
+            sn, cs = sin(radians(angle)), cos(radians(angle))
+            f.box(.21*sn, -.272, .529+.21*cs, .043, .057, .431, BRASS, pitch=angle)
+            f.box(.337*sn, -.303, .529+.337*cs, .115, .044, .219, FUR, pitch=angle)
+        f.cyl(0, -.327, .529, .125, .125, .111, COPPER, roll=90)
+    elif i == 2:
+        f.ball(0, 0, .226, .437, .347, .446, color)
+        f.ball(0, -.039, .499, .664, .434, .519, color)
+        for side in (-1, 1):
+            f.cone(side*.218, .0, .733, .214, .196, .426, color, pitch=side*17)
+            f.cone(side*.228, -.053, .755, .116, .122, .305, INK, pitch=side*17)
+            f.ball(side*.137, -.199, .406, .36, .185, .164, FUR, roll=0, pitch=side*-18)
+            f.ball(side*.123, -.251, .538, .079, .059, .097, INK)
+        f.ball(0, -.261, .388, .218, .281, .136, FUR)
+        f.ball(0, -.383, .421, .126, .084, .083, INK)
+        f.ball(-.211, .157, .254, .242, .379, .616, color, pitch=-42)
+        f.ball(-.428, .157, .477, .228, .25, .264, FUR, pitch=-42)
+    elif i == 3:
+        f.cyl(0, 0, .166, .088, .088, .337, BRASS)
+        f.ball(0, 0, .501, .527, .287, .527, color, glow=.67)
+        for angle in range(0, 360, 30):
+            sn, cs = sin(radians(angle)), cos(radians(angle))
+            f.cone(.342*sn, 0, .501+.342*cs, .125, .081, .342, BRASS, pitch=angle, glow=.39)
+    elif i == 4:
+        for k in range(8):
+            sn, cs = sin(k*.7853981634), cos(k*.7853981634)
+            size = .401 if k%2 else .556
+            f.cone(size*.41*sn, 0, .502+size*.41*cs, .244, .157, size,
+                   color if k%2 else SNOW, pitch=k*45, glow=.35)
+        f.ball(0, 0, .502, .241, .251, .241, GILT, glow=.66)
+    elif i == 5:
+        f.box(0, 0, .102, .618, .176, .144, BEAM)
+        for x in (-.068, .068):
+            f.cyl(x, 0, .178, .042, .042, .225, BRASS)
+        f.ball(0, 0, .42, .379, .317, .567, INK, pitch=26)
+        f.ball(.121, -.017, .721, .321, .331, .334, INK)
+        for y in (-.141, .141):
+            f.ball(-.064, y, .422, .591, .126, .243, color, pitch=-19)
+            f.ball(.172, y-.015, .753, .062, .054, .062, GILT, glow=.64)
+        f.box(-.239, 0, .265, .497, .237, .071, INK, pitch=-24)
+        f.cone(.347, -.018, .709, .138, .137, .256, BRASS, pitch=96)
+
+
+def dispatch(s):
+    f = Frame(s)
+    f.box(0, 0, .427, 1.432, 1.432, .854, BEAM, solid=True)
+    f.cyl(0, 0, .159, 2.091, 2.091, .312, BASE)
+    f.cyl(0, 0, .303, 1.945, 1.945, .132, CARVED)
+    f.cyl(0, 0, .612, 1.971, 1.971, .556, BLUE)
+    f.cyl(0, 0, .932, 2.151, 2.151, .177, COPPER)
+    f.cyl(0, 0, 1.043, 2.263, 2.263, .071, BRASS)
+    f.cyl(0, 0, 1.092, 2.187, 2.187, .036, TEAL)
+    f.cyl(0, 0, 1.124, .755, .755, .062, BRASS)
+    f.cyl(0, 0, 1.154, .673, .673, .043, INK)
+    f.ball(0, 0, 1.178, .542, .542, .368, LIGHT, glow=.58, tag='N0:16')
+    f.ball(0, 0, 1.178, .542, .542, .368, LIT, glow=1.128, tag='B0:16')
+    f.light(0, 0, 1.38, 3.9, .5)
+
+    for i, (_, x, y, paint) in enumerate(RELAYS):
+        # Miniature network in the same alignment as the surrounding posts.
+        angle = degrees(atan2(y, x))+90
+        p = f.at(yaw=angle)
+        p.box(0, -.55, 1.116, .064, .533, .032, BRASS)
+        p.cyl(0, -.768, 1.131, .333, .333, .043, BLUE)
+        p.cyl(0, -.768, 1.172, .252, .252, .066, paint)
+        p.ball(0, -.768, 1.206, .189, .189, .085, GILT, glow=.38, tag=f'N2:{1<<i}')
+        p.ball(0, -.768, 1.206, .189, .189, .085, LIT, glow=1.68, tag=f'B2:{1<<i}')
+        p.box(0, -.987, .634, .29, .051, .289, BRASS, pitch=45)
+        p.box(0, -1.028, .634, .222, .046, .222, paint, pitch=45)
+
+        post = Frame(s, x, y)
+        post.box(0, 0, .486, .599, .599, .972, BLUE, solid=True)
+        post.cyl(0, 0, .13, 1.094, 1.094, .233, BASE)
+        post.cyl(0, 0, .282, .99, .99, .136, CARVED)
+        post.cyl(0, 0, .409, .724, .724, .178, COPPER)
+        post.cyl(0, 0, .894, .782, .782, .091, BRASS)
+        post.cyl(0, 0, 1.042, .921, .921, .238, paint)
+        post.cyl(0, 0, 1.194, 1.07, 1.07, .086, COPPER)
+        post.cyl(0, 0, 1.294, .812, .812, .136, LIGHT, glow=.67, tag=f'N2:{1<<i}')
+        post.cyl(0, 0, 1.294, .812, .812, .136, LIT, glow=1.39, tag=f'B2:{1<<i}')
+        post.cyl(0, 0, 1.399, .956, .956, .101, BRASS)
+        post.cyl(0, 0, 1.468, .873, .873, .067, SNOW)
+        for k in range(4):
+            a = post.at(yaw=k*90)
+            a.box(0, -.322, .68, .23, .051, .23, paint, pitch=45)
+            a.box(0, -.356, .68, .119, .023, .119, BRASS, pitch=45)
+            a.ball(0, -.463, 1.041, .183, .033, .185, BRASS)
+        effigy(post.at(0, 0, 1.493), i, paint)
+        post.light(0, 0, 1.49, 3.667, .54)
+
+
+def brakes(s):
+    for i, (_, x, y) in enumerate(WINCHES):
+        f = Frame(s, x, y)
+        f.box(0, 0, .344, 2.004, 1.421, .688, BASE, solid=True)
+        f.box(0, 0, .687, 2.123, 1.54, .103, BEAM)
+        f.box(0, -.715, .406, 1.485, .09, .411, IRON)
+        for k in range(3):
+            f.cyl((k-1)*.411, -.782, .412, .26, .26, .083, COPPER, roll=90)
+            f.cyl((k-1)*.411, -.83, .412, .18, .18, .044, INK, roll=90)
+            for cars in range(k+1, 4):
+                f.ball((k-1)*.411, -.858, .412, .179, .089, .179, LIT,
+                       glow=1.15, tag=f'R6:{cars}')
+        for side in (-1, 1):
+            f.box(side*.748, .112, 1.018, .188, .631, .736, OAK)
+            f.box(side*.748, .112, 1.354, .24, .77, .148, COPPER)
+            f.cyl(side*.897, .111, 1.274, .34, .34, .18, BRASS, pitch=90)
+            f.cyl(side*.589, .111, 1.274, .984, .984, .118, IRON, pitch=90)
+            f.cyl(side*.518, .111, 1.274, .878, .878, .071, BRASS, pitch=90)
+        for k in range(-6, 7):
+            f.cyl(.076*k, .111, 1.274, .729, .729, .068, STEEL if k%2 else IRON, pitch=90)
+        f.cyl(0, .112, 1.274, .199, .199, 1.981, COPPER, pitch=90)
+        f.box(0, -.543, 1.031, .238, .212, .697, BLUE)
+        f.cyl(0, -.527, 1.328, .211, .211, .393, COPPER, roll=90)
+        for k in range(8):
+            sn, cs = sin(radians(k*45)), cos(radians(k*45))
+            f.cyl(.287*sn, -.771, 1.328+.287*cs, .066, .066, .59, BRASS, pitch=k*45)
+            f.ball(.588*sn, -.771, 1.328+.588*cs, .112, .112, .112, OAK)
+            t = radians(k*45+22.5)
+            f.box(.429*sin(t), -.779, 1.328+.429*cos(t), .399, .08, .077, COPPER, pitch=k*45+22.5)
+        status(f.at(0, -.846, 1.328), 1<<i, slot=5)
+        f.light(0, -.716, 1.762, 4, .544)
+
+
+def passenger(p, n):
+    coat = (TEAL, RED, BLUE, '#675473', '#735132', '#475b55', '#885136')[n%7]
+    skin = ('#d7986f', '#815341', '#c37757', '#edbb95')[n%4]
+    hat = (BLUE, OAK, BEAM, '#736966', RED)[n%5]
+    p.cyl(0, 0, 1.154, .451, .419, .619, coat)
+    p.ball(0, 0, 1.411, .564, .399, .311, coat)
+    p.ball(0, -.032, 1.661, .317, .311, .377, skin)
+    p.cyl(0, -.033, 1.52, .373, .391, .145, FUR)
+    p.ball(0, -.019, 1.773, .364, .369, .22, hat)
+    p.cyl(0, -.03, 1.746, .381, .385, .073, hat)
+    for sign in (-1, 1):
+        p.ball(.061*sign, -.179, 1.667, .031, .031, .041, INK)
+
+
+def cabin(f, car):
+    paint = (RED, TEAL, '#73506a')[car]
+    f.box(0, 0, .147, 2.736, 2.936, .201, INK)
+    f.box(0, 0, .256, 2.791, 3.003, .087, PINE)
+    f.box(0, 0, 2.464, 2.941, 3.192, .148, BLUE)
+    f.box(0, 0, 2.604, 2.811, 3.03, .163, SNOW)
+    for row in range(3):
+        for col in range(3):
+            n = car*9+row*3+col
+            passenger(f.at((col-1)*.79, (row-1)*.881, .317+.038*((n*3)%4), yaw=n*23%37-18), n)
+    for side in (-1, 1):
+        f.rod((0, side*.317, 4.37), (side*1.046, side*.73, 2.613), .173, IRON)
+        f.rod((0, side*.317, 4.37), (-side*1.046, side*.73, 2.613), .173, IRON)
+        f.box(0, 0, 3.201, .166, 1.591, .145, COPPER, roll=side*31)
+        f.cyl(0, .487*side, 4.626+side*.058, .422, .422, .436, INK, pitch=90)
+        for end in (-1, 1):
+            f.cyl(.237*end, .487*side, 4.626+side*.058, .491, .491, .081, STEEL, pitch=90)
+            f.cyl(.295*end, .487*side, 4.626+side*.058, .233, .233, .07, BRASS, pitch=90)
+    f.box(0, 0, 4.161, .539, 1.449, .243, IRON, roll=6.843)
+    for k in range(4):
+        p = f.at(yaw=k*90)
+        width = 2.73 if k%2 == 0 else 2.944
+        p = p.at(0, -1.411 if k%2 == 0 else -1.307)
+        p.box(0, 0, .779, width, .13, 1.031, paint)
+        p.box(0, 0, 2.319, width, .155, .199, paint)
+        p.box(0, 0, 1.301, width, .192, .079, BRASS)
+        p.box(0, 0, .375, width, .176, .087, COPPER)
+        p.box(0, 0, 2.214, width, .18, .062, BRASS)
+        for sign in (-1, 1):
+            p.box((width*.5-.074)*sign, 0, 1.369, .165, .173, 2.163, BEAM)
+            p.box((width*.5-.074)*sign, -.081, 1.354, .069, .056, 1.967, BRASS)
+            p.box(.439*sign, 0, 1.754, .096, .11, .944, BEAM)
+            p.box(.873*sign, -.082, .835, .556, .052, .618, COPPER)
+            p.box(.873*sign, -.122, .835, .479, .043, .523, paint)
+            p.box(1.033*sign, 0, .728, .341, .193, .387, paint)
+        p.cyl(0, -.079, .818, .682, .682, .087, BRASS, roll=90)
+        p.cyl(0, -.136, .818, .607, .607, .065, BLUE, roll=90)
+        for j in range(car+1):
+            p.box((j-car/2)*.12, -.181, .818, .046, .026, .266, GILT, glow=.46)
+        if k in (0, 2):
+            for side in (-1, 1):
+                lantern(p.at(side*1.158, -.144, 2.049), .106)
+
+
+def railway(s):
+    # The entire travel envelope is over the fenced dock or beyond the wall.
+    # Cable pitch is 0.12, matching the animated descent in both clients.
+    s.box(0, 47.31, .487, 12.289, 5.687, .974, BASE, solid=True)
+    s.box(0, 47.31, .965, 12.367, 5.778, .086, BEAM)
+    s.box(0, 47.31, 1.002, 12.431, 5.822, .062, SNOW)
+    s.box(0, 54.042, .637, 11.723, 7.928, 1.274, IRON, solid=True)
+    for j in range(-8, 9):
+        s.box(j*.712, 44.443, .485, .665, .121, .782, STONE if j%2 else BASE)
+        s.box(j*.712, 44.373, .755, .176, .043, .18, BRASS, pitch=45)
+    for i, x in enumerate((-3.75, 0, 3.75)):
+        cabin(Frame(s, x, 92, 6.4, tag='car'), i)
+        rail = Frame(s, x, 47, 5.4)
+        rail.rod((0, -2.473, -.29676), (0, 75, 9), .126, INK)
+        for sign in (-1, 1):
+            rail.rod((sign*.635, -2.473, .419), (sign*.635, 75, 9.716), .086, IRON)
+            rail.box(sign*1.449, 3.389, -3.65, .177, 8.489, .709, BEAM)
+            rail.box(sign*1.449, 3.389, -3.259, .245, 8.601, .123, BRASS)
+            rail.cyl(sign*.483, -2.33, -.303, .937, .937, .174, COPPER, pitch=90)
+            rail.cyl(sign*.587, -2.33, -.303, .736, .736, .114, INK, pitch=90)
+            rail.cyl(sign*.668, -2.33, -.303, .231, .231, .135, BRASS, pitch=90)
+        rail.cyl(0, -2.33, -.303, .793, .793, .937, STEEL, pitch=90)
+    for y in (44.67, 53.7, 80, 104):
+        p = Frame(s, 0, y)
+        h = 5.4+(y-47)*.12
+        foot = 0 if y<58 else -13
+        p.box(0, 0, h+.732, 15.951, .639, .582, BEAM)
+        p.box(0, 0, h+1.047, 16.127, .667, .148, COPPER)
+        p.box(0, 0, h+1.183, 16.239, .731, .153, SNOW)
+        for side in (-1, 1):
+            x = 7.302*side
+            p.box(x, 0, (h+foot)*.5, .694, .783, h-foot+1.216, BEAM, solid=y<58)
+            p.box(x, 0, foot+.708, 1.064, 1.146, 1.416, BASE)
+            p.box(x, 0, foot+1.461, 1.118, 1.193, .17, CARVED)
+            p.rod((x, 0, h-1.629), (x-2.104*side, 0, h+.652), .331, OAK)
+            p.box(x, 0, h-1.712, .873, .942, .266, COPPER)
+            p.cone(x, 0, h+1.72, .73, .73, 1.384, BRASS)
+            lantern(p.at(x, -.598, h-.898), .174)
+            if y < 58:
+                p.light(x, -1, h-1.16, 5, 1)
+        for x in (-3.75, 0, 3.75):
+            p.box(x, 0, h+.423, .663, .516, .671, IRON)
+            p.box(x, 0, h+.123, .844, .411, .173, BRASS)
+            if y<45:
+                p.box(x, -.359, h+.758, 1.126, .103, .446, BLUE)
+                for j in range((-3.75, 0, 3.75).index(x)+1):
+                    p.box(x+(.156*j-(x+3.75)/3.75*.078), -.419, h+.758,
+                          .074, .044, .23, GILT, glow=.47)

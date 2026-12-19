@@ -96,6 +96,10 @@ vec3 horizon(vec3 ray){
 }
 `;
 const viewVertex = `
+  #ifndef USE_INSTANCING
+  attribute vec3 bakedColor;
+  attribute vec2 uvTiled;
+  #endif
   attribute vec4 surface;
   uniform mat4 sunClip;
   varying vec3 normalW, world, base, edge, limit;
@@ -103,6 +107,7 @@ const viewVertex = `
   varying vec2 tiled;
   varying vec3 shadePos;
   void main() {
+    #ifdef USE_INSTANCING
     vec4 p = instanceMatrix * vec4(position,1.);
     world = p.xyz;
     mat3 basis = mat3(instanceMatrix);
@@ -123,6 +128,16 @@ const viewVertex = `
       else tiled=extent.x>extent.z ? local.xz : local.zx;
     }
     base = instanceColor;
+    #else
+    vec4 p = vec4(position,1.);
+    base = bakedColor;
+    world = position;
+    normalW = normal;
+    tiled = uvTiled;
+    shadePos = (sunClip * vec4(world+normalW*.038,1.)).xyz*.5+.5;
+    edge=vec3(0.);
+    limit=vec3(1.);
+    #endif
     finish = surface;
     gl_Position = projectionMatrix * viewMatrix * p;
   }
@@ -156,9 +171,9 @@ const viewFragment = `
     float direct = max(0.,dot(n,sunDir));
     float light = sunlight(direct);
     float sky = .5+.5*n.z;
-    vec3 ambient = mix(vec3(.345,.32,.392),vec3(.699,.775,.893),sky);
+    vec3 ambient = mix(vec3(.318,.289,.36),vec3(.621,.723,.864),sky);
     ambient += vec3(.045,.065,.095)*max(0.,n.x);
-    vec3 sunlightColor = mix(vec3(.46,.35,.242),vec3(.59,.46,.33),sunrise);
+    vec3 sunlightColor = mix(vec3(.441,.316,.227),vec3(.59,.46,.33),sunrise);
     vec3 illumination = ambient + direct*light*sunlightColor;
     vec4 pool = texture2D(lightMap, world.xy/160.+.5);
     float ground = 1.-smoothstep(0.,1.45,world.z);
@@ -189,8 +204,8 @@ const viewFragment = `
     float glow = finish.x;
     shaded = mix(shaded,base*1.22+vec3(.13,.036,.0)*glow,min(1.,glow*flicker));
     vec3 mist = mix(vec3(.31,.427,.609),horizon(ray),smoothstep(15.,122.,dist));
-    float air = max(0.,dist-3.)*.0075;
-    float fog = min(.98,1.-exp(-air*(.59+air*.46)));
+    float air = max(0.,dist-3.)*.00648;
+    float fog = min(.98,1.-exp(-air*(.59+air*.46))) * (1.-.24*smoothstep(14.,70.,world.z));
     vec3 finalColor = mix(shaded,mist,fog);
     gl_FragColor = vec4(finalColor,1.);
   }
@@ -228,7 +243,7 @@ function skyDome(uniforms) {
         sky += vec3(.046,.256,.149)*fade*veil*smoothstep(.11,.48,up)*(1.-sunrise);
         float star = texture2D(patina,d.xy/(.73+up)*.86).a;
         sky += smoothstep(.925,1.,star)*smoothstep(.35,.81,up)*.69;
-        vec3 moon = normalize(vec3(-.41,.84,.426));
+        vec3 moon = normalize(vec3(-.37,.84,.55));
         float arc = length(d-moon);
         sky += vec3(.445,.316,.172)*exp(-arc*7.);
         sky = mix(sky,vec3(1.,.975,.862),1.-smoothstep(.038,.04,arc));
@@ -383,6 +398,57 @@ function batch(rows,shape,material,dynamic) {
   return {mesh,update};
 }
 
+// Software WebGL executes instanced draws serially. Pre-transform the
+// unchanging walls in that mode to keep each district a single draw.
+function staticGeometry(rows,shape,material) {
+  const source = geometryFor(shape);
+  const count = source.attributes.position.count;
+  const attrs = {}, geometry = new T.BufferGeometry();
+  for(const [key,n] of Object.entries({position:3,normal:3,bakedColor:3,surface:4,uvTiled:2})) {
+    attrs[key]=new T.BufferAttribute(new Float32Array(n*count*rows.length),n);
+    geometry.setAttribute(key,attrs[key]);
+  }
+  const point = new T.Vector3(), direction = new T.Vector3();
+  const size = new T.Vector3(), euler=new T.Euler(), rotation=new T.Quaternion();
+  const src = source.index?.array;
+  if(src) {
+    const idx=new Uint32Array(src.length*rows.length);
+    for(let r=0; r<rows.length; r++) for(let j=0;j<src.length;j++) idx[r*src.length+j]=src[j]+r*count;
+    geometry.setIndex(new T.BufferAttribute(idx,1));
+  }
+  let index=0;
+  for(const [,x,y,z,w,d,h,color,yaw,pitch,roll,,glow] of rows) {
+    const [r,g,b]=rgba(color);
+    const [power,type,,strength]=finishFor(shape,color,glow,w,d,h);
+    size.set(w,d,h);
+    rotation.setFromEuler(euler.set(roll*radians,pitch*radians,yaw*radians,'ZYX'));
+    for(let j=0;j<count;j++,index++) {
+      point.fromBufferAttribute(source.attributes.position,j).multiply(size);
+      const {x:lx,y:ly,z:lz}=point;
+      direction.fromBufferAttribute(source.attributes.normal,j);
+      const {x:nx,y:ny,z:nz}=direction;
+      direction.divide(size).normalize().applyQuaternion(rotation);
+      point.applyQuaternion(rotation);
+      const a=point.x+x,c=point.y+y,e=point.z+z;
+      attrs.position.setXYZ(index,a,c,e);
+      attrs.normal.setXYZ(index,direction.x,direction.y,direction.z);
+      attrs.bakedColor.setXYZ(index,r,g,b);
+      attrs.surface.setXYZW(index,power,type,0,strength);
+      if(type===2) {
+        if(Math.abs(nz)>.67) attrs.uvTiled.setXY(index,w>d?lx:ly,w>d?ly:lx);
+        else {
+          const left=Math.abs(nx)>Math.abs(ny), flat=(left?d:w)>h;
+          const u=left?ly:lx;
+          attrs.uvTiled.setXY(index,flat?u:lz,flat?lz:u);
+        }
+      } else if(Math.abs(direction.z)>.67) attrs.uvTiled.setXY(index,a,c);
+      else attrs.uvTiled.setXY(index,Math.abs(direction.x)>Math.abs(direction.y)?c:a,e);
+    }
+  }
+  source.dispose();
+  return {mesh:new T.Mesh(geometry,material)};
+}
+
 function actorRenderer() {
   let weight=0, stride=0, hand=0;
   const body = new T.Matrix4(), joint = new T.Matrix4(), pivot=new T.Matrix4();
@@ -440,10 +506,10 @@ function captureSun(renderer,scene,uniforms) {
 }
 
 export function createView(canvas,world) {
-  const renderer = new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+  const renderer = new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
   const gl=renderer.getContext(), debug=gl.getExtension('WEBGL_debug_renderer_info');
   const software=debug && /swiftshader|llvmpipe|software/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
-  const camera = new T.PerspectiveCamera(68,1,.044,610);
+  const camera = new T.PerspectiveCamera(68,1,.088,480);
   camera.up.set(0,0,1);
   const scene = new T.Scene();
   const surfaces = new T.Scene();
@@ -476,14 +542,14 @@ export function createView(canvas,world) {
   const moving={player:[],car:[],devices:[]};
   for(const {group,kind,rows} of bins.values()){
     const animated = !!moving[group];
-    const result=batch(rows,kind,material,animated);
+    const result = software && !animated ? staticGeometry(rows,kind,material) : batch(rows,kind,material,animated);
     if(animated) {
       moving[group].push(result.update);
       scene.add(result.mesh);
     } else surfaces.add(result.mesh);
   }
   const shade = captureSun(renderer,surfaces,uniforms);
-  scene.add(surfaces,skyDome(uniforms),driftingSnow(uniforms,software?460:1320),lanternBlooms(world,uniforms));
+  scene.add(surfaces,skyDome(uniforms),driftingSnow(uniforms,software?920:1860),lanternBlooms(world,uniforms));
   const poseActor = actorRenderer();
   const origin = new T.Matrix4(), lift = new T.Matrix4();
   const devices = new Map(),cars=new Map([['car',lift]]);
@@ -519,7 +585,7 @@ export function createView(canvas,world) {
   }
   function resize() {
     const width=canvas.clientWidth||window.innerWidth,height=canvas.clientHeight||window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio||1,1.6,Math.sqrt((software?780000:3050000)/(width*height)));
+    const dpr = Math.min(window.devicePixelRatio||1,1.6,Math.sqrt((software?535000:3400000)/(width*height)));
     camera.aspect=width/height;
     camera.fov=68+18*Math.max(0,Math.min(1,1.8-camera.aspect*1.8));
     camera.updateProjectionMatrix();

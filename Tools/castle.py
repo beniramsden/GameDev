@@ -1,4 +1,4 @@
-"""Frostwake's citadel, built in metres from small reusable architectural forms.
+"""Vespera, a Renaissance hill town, built in metres from small reusable architectural forms.
 
 All placement is deterministic. A facade's local X runs across its face and its
 local Y goes into the building. North is positive world Y.
@@ -6,11 +6,14 @@ local Y goes into the building. North is positive world Y.
 from math import cos, sin, radians, degrees, atan2, hypot, pi
 from random import Random
 
-FOOT, STONE, ASHLAR, IVORY = '38415a', '5c6980', '8492a7', 'b7c2cb'
-ROOF, SLIT = '233952', '192b40'
+FOOT, STONE, ASHLAR, IVORY = '564842', 'a68c74', 'c1a887', 'e8d5b1'
+ROOF, TILE, SLIT = 'ba5535', '99402b', '342d32'
+OCHRE, UMBER, PEACH, CREAM, ROSE, MINT = 'dab577','bb6947','dc996f','ead9b7','c36857','90a18b'
+STUCCO = (OCHRE,PEACH,CREAM,ROSE,MINT,UMBER)
+LEAF, OLIVE, GRASS, FIR = '507542', '98a15b', '80904c', '254536'
+MARBLE, FLAG, PATH, WATER = 'faefd5', 'a08d7a', 'beaa92', '4fadaa'
 BEAM, WOOD, PINE = '553935', '845342', 'bc885c'
-SNOW, PATH, ICE = 'd8e7ef', 'a5b6c2', '83b9d1'
-FIR, GOLD, ORE = '1a4144', 'dfad62', '95633c'
+GOLD, ORE = 'dfad62', '95633c'
 RED, TEAL, LIT = '973f35', '266369', 'ffbd64'
 
 
@@ -59,8 +62,8 @@ def lamp(t, h=0, *, lights=False, big=1):
     for i in (-1,1):
         for j in (-1,1):
             t.b(.185*i*s,.185*j*s,h+.45*s,.045*s,.045*s,.65*s,BEAM)
-    t.b(0,0,h+.8*s,.52*s,.52*s,.1*s,GOLD)
-    t.k(0,0,h+1.02*s,.69*s,.69*s,.38*s,ROOF)
+    t.b(0,0,h+.8*s,.52*s,.52*s,.1*s,ORE)
+    t.k(0,0,h+1.02*s,.69*s,.69*s,.38*s,ORE)
     if lights:
         t.l(0,0,h+.44*s,6*s,1.3)
 
@@ -73,7 +76,7 @@ def lamppost(t, banner=None, lights=False):
     for z in (1.23,2.76,3.68):
         t.b(0,0,z,.39,.39,.11,ORE)
     t.b(0,0,3.9,3,.27,.25,BEAM)
-    t.b(0,0,4.06,3.1,.32,.09,SNOW)
+    t.b(0,0,4.06,3.1,.32,.09,ORE)
     for i in (-1,1):
         t.stroke(0,3,1.12*i,3.89,0,.15,.2,WOOD)
         t.b(1.23*i,0,3.64,.06,.06,.46,ORE)
@@ -100,35 +103,6 @@ def pennant(t, w, h, col, detail=True):
         t.b(0,0,-.76*h,.9*w,.12,h*.022,GOLD)
 
 
-def arch(t, w, spring, crown, depth, strip, col=IVORY):
-    """A pair of mirrored ogee ribs. Local opening starts at the origin."""
-    for side in (-1,1):
-        xx = side*w*.5
-        t.b(xx,0,spring*.5,strip,depth,spring,col)
-        t.b(xx,0,spring,strip*1.6,depth*1.11,strip*.8,col)
-        last = (xx,spring)
-        for x,z in ((.91,.32),(.59,.66),(0,1)):
-            here = (xx*x,spring+z*(crown-spring))
-            t.stroke(*last,*here,0,strip,depth,col)
-            last = here
-    t.b(0,0,crown,strip*1.2,depth*1.1,strip*1.2,GOLD,p=45)
-
-
-def lancet(t, w, h, lit=True, ornate=False):
-    """Simple lancet on a wall at local y=0 with a carved sill at z=0."""
-    t.b(0,-.08,h*.41,w,.2,h*.82,SLIT)
-    t.b(0,-.08,h*.825,w*.707,.2,w*.707,SLIT,p=45)
-    t.b(0,-.16,0,w*1.31,.43,.13*w,ASHLAR)
-    if lit:
-        t.b(0,-.192,h*.42,w*.72,.065,h*.73,LIT,g=.65)
-        t.b(0,-.192,h*.786,w*.51,.065,w*.51,LIT,p=45,g=.65)
-        t.b(0,-.238,h*.42,w*.077,.07,h*.85,BEAM)
-        t.b(0,-.24,h*.61,w,.09,w*.11,BEAM)
-    if ornate:
-        arch(t.at(0,-.152),w*1.16,h*.69,h*.88+.44*w,.255,.119*w)
-        t.b(0,-.23,.1*w,w*1.4,.45,.084*w,SNOW)
-
-
 def doorway(t,w=2.4,h=3.2,seal=RED):
     """Closed doors sit flush against a solid building, no invisible barriers."""
     t.b(0,-.08,h*.5,w+.3,.23,h,SLIT)
@@ -140,89 +114,10 @@ def doorway(t,w=2.4,h=3.2,seal=RED):
         t.c(i*.104*w,-.35,h*.43,.16*w,.16*w,.15,GOLD,r=90)
         t.b(i*.55*w,-.15,h*.5,.24,.41,h,ASHLAR)
     t.b(0,-.19,h+.09,w*1.4,.63,.31,IVORY)
-    t.b(0,-.22,h+.33,w*1.45,.69,.19,SNOW)
+    t.b(0,-.22,h+.33,w*1.45,.69,.19,MARBLE)
     t.b(0,-.25,h+.97,1.05,.13,1.05,seal,p=45)
     t.b(0,-.34,h+.97,.61,.08,.61,GOLD,p=45)
     t.b(0,-.61,.046,w*1.42,1.2,.092,ASHLAR)
-
-
-def spire(t, w, h, col=ROOF):
-    """Tall copper needle roof with a snow collar and a bright brass finial."""
-    t.c(0,0,0,w*1.05,w*1.05,.085*w,FOOT)
-    t.k(0,0,h*.21,w*1.17,w*1.17,h*.4,col)
-    t.k(0,0,h*.237,w*1.06,w*1.06,h*.39,SNOW)
-    t.k(0,0,h*.54,.815*w,.815*w,h*.85,col)
-    t.c(0,0,h*.67,.32*w,.32*w,.04*w,ORE)
-    t.c(0,0,h*.83,.12*w,.12*w,.35*h,GOLD)
-    t.e(0,0,h*.982,.19*w,.19*w,.19*w,GOLD)
-    t.k(0,0,h*1.08,.085*w,.085*w,h*.2,GOLD)
-
-
-def tower(t,w,h,style='needle',facing=(0,),detailed=False):
-    """Square foundations hold a cylindrical upper storey or a watch platform."""
-    t.b(0,0,h*.5,w,w,h,STONE,hard=True)
-    t.b(0,0,.53,w+.63,w+.63,1.06,FOOT)
-    t.b(0,0,1.16,w+.78,w+.78,.22,ASHLAR)
-    for x in (-1,1):
-        for y in (-1,1):
-            t.b(x*w*.46,y*w*.46,h*.49,.119*w,.119*w,h*.98,ASHLAR)
-    for z in (.56,.91):
-        t.b(0,0,z*h,w*1.1,w*1.1,.32,FOOT)
-        t.b(0,0,z*h+.23,w*1.12,w*1.12,.14,IVORY)
-    t.b(0,0,h,w*1.11,w*1.11,.42,ASHLAR)
-    t.b(0,0,h+.27,w*1.15,w*1.15,.15,SNOW)
-    for a in facing:
-        side = t.at(0,0,0,a).at(0,-w*.5)
-        for x in (-.184,.184):
-            lancet(side.at(x*w,0,h*.636),w*.157,h*.19,True,detailed)
-        if detailed:
-            lancet(side.at(0,0,h*.18),w*.24,h*.25,False,True)
-        else:
-            side.b(0,-.08,h*.38,w*.076,.2,h*.14,SLIT)
-    if style=='needle':
-        spire(t.at(0,0,h+.4),w*1.22,w*1.67)
-    elif style=='crown':
-        for x in (-.45,-.15,.15,.45):
-            for y in (-.45,-.15,.15,.45):
-                if max(abs(x),abs(y))<.4:
-                    continue
-                t.b(x*w,y*w,h+.95,w*.19,w*.19,1.26,STONE)
-                t.b(x*w,y*w,h+1.65,w*.208,w*.208,.18,SNOW)
-        t.c(0,0,h+w*.27,w*.68,w*.68,w*.51,STONE)
-        spire(t.at(0,0,h+w*.52),.8*w,1.45*w)
-    elif style=='flat':
-        return
-    else:
-        raise ValueError(style)
-
-
-def cottage(t,w,d,h,accent,*,door=True):
-    """Snow-laden half timbered shelter with an enclosed upper storey."""
-    t.b(0,d*.5,h*.5,w,d,h,ASHLAR,hard=True)
-    t.b(0,d*.5,h+.058*w,w*.39,d+.17,.154*w,WOOD)
-    t.b(0,d*.5,h+.056*w,w*.26,d+.17,.235*w,WOOD)
-    t.b(0,d*.5,h+.045*w,w*.685,d+.12,.09*w,WOOD)
-    t.b(0,d*.5,.59,w+.28,d+.28,1.18,FOOT)
-    t.b(0,d*.5,1.27,w+.43,d+.43,.18,IVORY)
-    for side in (-1,1):
-        t.b(side*(w*.5-.13),d*.5,h*.52,.38,d+.33,h,BEAM)
-        t.b(side*w*.251,d*.5,h+.086*w,w*.573,d+1.26,.54,ROOF,p=side*31)
-        t.b(side*w*.251,d*.5,h+.086*w+.285,w*.575,d+1.37,.26,SNOW,p=side*31)
-        t.stroke(0,h+w*.22,w*.497*side,h-.064*w,-.27,.3,.4,BEAM)
-    t.b(0,d*.5,h+.254*w,.4,d+1.41,.37,SNOW)
-    t.b(0,-.115,h*.76,w+.46,.38,.38,BEAM)
-    for x in (-.34,.34):
-        t.b(w*x,-.14,h*.5,.24,.33,h,BEAM)
-        lancet(t.at(w*x,0,1.45),.14*w,2.05,True)
-    t.b(w*.275,d*.57,h+.85,1.42,1.27,w*.49,FOOT)
-    t.b(w*.275,d*.57,h+.85+w*.23,1.71,1.48,.44,ASHLAR)
-    t.b(w*.275,d*.57,h+1.12+w*.23,1.78,1.52,.14,SNOW)
-    if door:
-        doorway(t,2.18,3.1,accent)
-    else:
-        pennant(t.at(0,-.27,h-.2),1.72,h*.71,accent)
-    for x in (-.33,.33):
-        t.stroke(0,h*.74,w*x,h+.4,-.13,.22,.33,BEAM)
 
 
 def road(t, start, end, width, rng, *, marks=0, h=.009, color=PATH):
@@ -239,7 +134,7 @@ def road(t, start, end, width, rng, *, marks=0, h=.009, color=PATH):
                 rng.uniform(.43,.75),jump-.036,.047,IVORY,a=rng.uniform(-3,3))
             pos += jump
         if marks:
-            # Long sled runners cut through the packed snow at the centre.
+            # Wagon tracks cut through the travertine at the centre.
             r.b(i*marks,length*.5,h-.006,.105,length,.017,ASHLAR)
             r.b(i*(marks+.084),length*.5,h-.004,.061,length,.015,IVORY)
     for i in range(int(width*length*.073)):
@@ -264,7 +159,7 @@ def paving(t,radius,accent=ORE,raised=.036):
 
 def ground(t):
     rng = Random(800)
-    t.b(0,0,-1.5,137,124,3,SNOW,hard=True)
+    t.b(0,0,-1.5,137,124,3,FLAG,hard=True)
     # Parcels of bare earth, wagon tracks and the broad central processional way.
     for x in (-32,32):
         road(t,(x,-40),(x,44),6,rng,marks=.93)
@@ -283,6 +178,16 @@ def ground(t):
     for i in (-1,1):
         paving(t.at(-32,20*i),7.9,RED)
         paving(t.at(32,20*i),7.9,TEAL)
+    for side in (-1,1):
+        for x,y in ((50,0),(19,32),(32,0)):
+            u=t.at(side*x,y)
+            # Narrow tile border around the newer relief stations.
+            u.b(0,0,.004,14.64,14.64,.041,ASHLAR)
+            u.b(0,0,.005,14.27,14.27,.056,PATH)
+            for i in range(4):
+                a=u.at(0,0,0,i*90)
+                a.b(0,7.19,.032,14.38,.094,.017,ORE)
+                a.b(7.19,7.19,.038,.29,.29,.018,ORE,a=45)
     # A compass rose around the dispatch plinth.
     for i in range(8):
         u = t.at(0,0,.063,45*i)
@@ -296,117 +201,8 @@ def ground(t):
             t.b(x*4.15,y,.022,.085,1.96,.028,ORE)
 
 
-def fir(t,h,snow=True,solid=True):
-    t.c(0,0,h*.294,h*.074,h*.074,h*.59,BEAM)
-    if solid:
-        t.b(0,0,h*.23,h*.064,h*.064,h*.46,BEAM,hard=True)
-    for i in range(4 if solid else 2):
-        z = (.174+i*.158) if solid else (.14+i*.32)
-        w = (.5-i*.083) if solid else (.56-i*.198)
-        cone = (.385-i*.011) if solid else .548
-        t.k(0,0,h*(z+cone*.5),h*w,h*w,h*cone,FIR,a=i*31)
-        if snow:
-            t.k(0,0,h*(z+cone*.651),h*w*.82,h*w*.82,h*cone*.79,SNOW,a=i*31)
-
-
-def crag(t,h,w,col,cap=True,lean=0):
-    t.k(0,0,h*.5,w,w*.84,h,col,p=lean)
-    if cap:
-        # Larger radius on the cap creates a faceted shelf of snow.
-        t.k(h*.305*sin(radians(lean)),0,h*.5+h*.305*cos(radians(lean)),
-            w*.415,w*.357,h*.407,SNOW,p=lean)
-
-
-def horizon(t):
-    rng = Random(41)
-    # A deep ravine separates this spur from the others.
-    t.b(0,0,-14,134,120,25,FOOT)
-    t.b(0,0,-61,800,800,2,STONE)
-    for i in range(44):
-        a = 360*i/44+rng.uniform(-2,2)
-        u = t.at(0,0,0,a).at(0,rng.uniform(173,245),-61)
-        h = rng.uniform(116,204)
-        w = rng.uniform(130,192)
-        crag(u,h,w,STONE if i%3 else ASHLAR,True,rng.uniform(-17,17))
-        for j in (-1,1):
-            crag(u.at(w*.203*j,-w*.1,0,j*42),h*.78,w*.514,
-                 FOOT if i%2 else STONE,True,j*rng.uniform(-11,6))
-    for i in range(38):
-        a = 360*i/38
-        if 14<a<346:
-            r = t.at(0,0,0,a).at(0,rng.uniform(114,136),-61)
-            crag(r,rng.uniform(75,118),rng.uniform(65,87),FOOT,True,rng.uniform(-8,8))
-            for x in range(-1,2):
-                u = r.at(x*6,-26,53+rng.uniform(-2,2),rng.uniform(-40,40))
-                fir(u,rng.uniform(18,33),i%2==0,False)
-    # Separated northern dock, at the height of the receding aerial cable.
-    t.b(0,135,-24,42,31,64,FOOT)
-    t.b(0,125,8.5,18,14,1,WOOD)
-    t.b(0,131,19,26,8,21,STONE)
-    t.b(0,126.9,14.37,12,.22,11,SLIT)
-    t.b(0,126.82,19.73,15,.31,.49,LIT,g=.9)
-    for side in (-1,1):
-        tower(t.at(14*side,130,8),6,27,'needle')
-        pennant(t.at(side*9.5,126.78,26),3,11,RED)
-        for p in range(3):
-            t.b(side*7,120+2*p,9.91,.28,.28,1.82,BEAM)
-        t.b(side*7,122,10.8,.32,4.7,.28,BEAM)
-    spire(t.at(0,131,29),17,21)
-    t.c(0,131,29,18,18,2,ASHLAR)
-
-
-def curtain(t,length):
-    """Simple defensive wall, its inner face coinciding with the play boundary."""
-    t.b(0,1.5,3.38,length,3,6.76,STONE,hard=True)
-    t.b(0,-.08,.78,length,.27,1.53,FOOT)
-    t.b(0,-.116,1.67,length,.32,.19,ASHLAR)
-    t.b(0,-.128,6.03,length,.42,.37,FOOT)
-    t.b(0,1.5,6.806,length,3.65,.19,SNOW)
-    count = round(length/3.5)
-    for j in range(count):
-        x = length*((j+.5)/count-.5)
-        t.b(x,.68,7.48,1.83,1.51,1.47,STONE)
-        t.b(x,.68,8.31,2,1.67,.24,SNOW)
-        if j%3==1:
-            t.b(x,.18,3.26,1.16,1.38,6.5,ASHLAR)
-            t.b(x,.18,6.34,1.45,1.6,.34,IVORY)
-        elif j%3==2:
-            t.b(x,-.06,4,.37,.17,1.91,SLIT)
-
-
-def walls(t):
-    curtain(t.at(0,-58,0,180),130)
-    for side in (-1,1):
-        curtain(t.at(side*65,0,0,-side*90),116)
-        curtain(t.at(side*38,58),54)
-        for y in (-55,55):
-            tower(t.at(side*61,y,0,-90*side),8,15,'needle',(0,-90,90))
-        tower(t.at(side*61,0,0,-90*side),7.75,18,'crown',(0,-90,90),True)
-        tower(t.at(side*11,-55,0,180),6.5,13,'crown',(0,side*90))
-    # South postern. Shuttered after the storm.
-    gate = t.at(0,-57,0,180)
-    gate.b(0,.38,5,15,1.18,10,FOOT,hard=True)
-    gate.b(0,-.19,4.3,9,.63,8.6,SLIT)
-    for j in range(14):
-        x = (j-6.5)*.574
-        gate.b(x,-.37,4.24,.557,.47,8.45,WOOD if j%4 else BEAM)
-    for y in (1,3.1,5.8,7.98):
-        gate.b(0,-.72,y,8.16,.26,.25,FOOT)
-    for side in (-1,1):
-        gate.b(side*2,-.82,4.27,3.34,.31,.42,BEAM)
-        lamp(gate.at(side*5.39,-.49),3.1,lights=True,big=1.42)
-    gate.b(0,-.14,10,16,2.68,.48,SNOW)
-    arch(gate.at(0,-.54),9.62,6.39,10,.87,.67)
-    # The cliff edge below the car tracks.
-    t.b(0,58.3,.56,22,.64,1.12,FOOT,hard=True)
-    t.b(0,58.27,1.13,22,.74,.18,SNOW)
-    for x in range(-10,11,2):
-        t.b(x,58.11,.687,.39,.6,1.39,ORE)
-        t.b(x,58.11,1.44,.48,.73,.14,SNOW)
-
-
 def clock(t,r):
-    """Storm clock. The brass sun is stuck just short of sunrise."""
+    """The brass sun on the civic clock marks the end of the day's trade."""
     for depth,diam,col,glow in (
         (0,2.34,FOOT,0),(-.24,2.17,IVORY,0),(-.34,2.05,ORE,0),
         (-.42,1.97,LIT,1),(-.51,1.88,ROOF,0),
@@ -430,82 +226,6 @@ def clock(t,r):
     t.c(0,-1.57,0,r*.17,r*.17,.16,LIT,r=90,g=1.46)
 
 
-def station(t):
-    """North terminus. The suspended keep straddles the three active lines."""
-    t.b(0,54,31,26,9,26,STONE)
-    t.b(0,54,18.54,27,10.26,1.13,FOOT)
-    t.b(0,54,19.36,27.1,10.4,.52,ASHLAR)
-    t.b(0,54,19.69,27.5,10.56,.18,SNOW)
-    t.b(0,54,44.4,26,10,1.01,ASHLAR)
-    t.b(0,54,45,26.35,10.26,.26,SNOW)
-    # A pair of deep pointed trusses stop short of the cable clearances.
-    for y in (50,57):
-        for s in (-1,1):
-            t.stroke(12*s,9,8*s,15,y,1.33,1.4,ASHLAR)
-            t.stroke(8*s,15,0,18.5,y,1.33,1.4,ASHLAR)
-            t.stroke(12*s,7.4,8*s,13.41,y,.46,1.54,GOLD)
-            t.stroke(8*s,13.41,0,16.94,y,.46,1.54,GOLD)
-            t.b(8*s,y,16.45,.62,1.55,4.92,IVORY)
-        t.b(0,y,17.39,2,1.73,2,GOLD,p=45)
-    for i in range(-3,4):
-        t.b(i*3,49.27,21.12,2.41,.58,2.2,FOOT)
-        t.b(i*3,48.91,21.12,1.98,.21,1.55,LIT,g=.71)
-        for dx in (-.37,.37):
-            t.b(i*3+dx,48.78,21.12,.117,.14,1.73,BEAM)
-    # The central pinnacle and radial star clock.
-    clock(t.at(0,49.34,32.5),7.74)
-    t.c(0,54,47.43,15,15,5.16,ASHLAR)
-    for i in range(12):
-        r = t.at(0,54,0,i*30).at(0,-7.29)
-        r.b(0,0,47.41,1.94,.23,3.79,FOOT)
-        r.b(0,-.13,47.41,1.1,.18,3.15,LIT,g=.92)
-    spire(t.at(0,54,50),17,23)
-    for i in (-1,1):
-        t.b(i*11.25,49,32,1.78,2,27,ASHLAR)
-        for z in (24,28,32,36,40):
-            t.b(i*11.25,48.91,z,2.19,2.38,.4,IVORY)
-        spire(t.at(i*11.25,49,45.5),4.18,9.18)
-        for dx in (5,8,11):
-            u = t.at(dx*i,49.5)
-            u.stroke(0,46,(-8+dx)*.6*i,45.6+(12-dx)*1.35,0,.7,.87,IVORY)
-        main = t.at(i*16.58,52.17)
-        tower(main,11,34,'crown',(0,90,-90),True)
-        pennant(main.at(0,-5.95,17.95),4.33,13.7,RED)
-        for x in (-3.84,3.84):
-            main.b(x,-5.62,11,.73,.82,22,ASHLAR)
-            main.b(x,-5.78,9,.7,.29,6.2,SLIT)
-            lamp(main.at(x,-6.06),3.43,lights=(x*i<0),big=1.92)
-        wing = t.at(i*25.46,54.2)
-        tower(wing,7.32,26,'needle',(0,90*i),True)
-        pennant(wing.at(0,-4.05,12.1),2.7,8.58,TEAL)
-        wing.b(0,-4.12,1.03,7.24,.8,2.06,FOOT,hard=True)
-        wing.b(0,-4.14,2.11,7.71,1.02,.24,SNOW)
-        for x in (-2.63,2.63):
-            wing.b(x,-3.88,13.8,1.2,1.64,27.6,IVORY)
-            spire(wing.at(x,-3.88,27.8),1.68,4.1)
-        # Side galleries, high enough to frame the observatory and loading yard.
-        side = t.at(40*i,51)
-        side.b(0,3.65,6.35,23,7.3,12.7,STONE,hard=True)
-        side.b(0,3.65,12.62,23.25,7.46,.71,FOOT)
-        side.b(0,3.65,13.11,23.55,7.72,.29,SNOW)
-        side.b(0,-.15,1.05,23,.44,2.1,FOOT)
-        side.b(0,-.15,2.29,23,.63,.29,ASHLAR)
-        for x in range(-9,10,3):
-            lancet(side.at(x,0,4.7),1.58,5.86,x%2==0,True)
-            side.b(x,1,13.62,1.65,1.8,1.22,FOOT)
-            side.b(x,1,14.33,1.87,2,.23,SNOW)
-        tower(t.at(53*i,54),6.65,18,'needle',(0,))
-
-
-def build(s):
-    t = Bay(s)
-    ground(t)
-    horizon(t)
-    walls(t)
-    station(t)
-    village(t)
-
-
 def crate(t,w=1.21,seal=None,hard=True):
     t.b(0,0,w*.476,w,w,w*.952,WOOD,hard=hard)
     for z in (.09,.862):
@@ -513,7 +233,7 @@ def crate(t,w=1.21,seal=None,hard=True):
     for x in (-.457,.457):
         t.b(x*w,0,.48*w,.108*w,w*1.04,.92*w,BEAM)
     t.stroke(-.39*w,.18*w,.39*w,.79*w,-.51*w,w*.13,.065*w,PINE)
-    t.b(0,0,.977*w,w*1.019,w*1.019,.08*w,SNOW)
+    t.b(0,0,.977*w,w*1.019,w*1.019,.08*w,PINE)
     if seal:
         t.b(0,-.548*w,.51*w,.42*w,.07*w,.42*w,seal,p=45)
         t.b(0,-.591*w,.51*w,.22*w,.04*w,.22*w,GOLD,p=45)
@@ -524,7 +244,7 @@ def keg(t,h=1.3):
     t.b(0,0,h*.443,.548*h,.548*h,.886*h,BEAM,hard=True)
     for z in (.124,.252,.784,.907):
         t.c(0,0,h*z,.735*h,.735*h,h*.058,FOOT)
-    t.c(0,0,.972*h,.71*h,.71*h,h*.055,SNOW)
+    t.c(0,0,.972*h,.71*h,.71*h,h*.055,PINE)
 
 
 def firebox(t,h=1.75):
@@ -561,7 +281,6 @@ def market(t,col,cargo=0):
         t.b(i*.668,0,3.69,.665,3.38,.16,col2,r=13)
         t.b(i*.668,-1.6,3.093,.665,.135,.45,col2)
         t.b(i*.668,-1.561,2.879,.46,.14,.45,col2,p=45)
-    t.b(0,.56,3.955,6.08,2.3,.15,SNOW,r=13)
     lamp(t.at(-2.01,-.58),1.26,lights=True,big=.79)
     for i in range(3):
         a = t.at(i*1.17-.75,-.11,1.24)
@@ -584,10 +303,14 @@ def market(t,col,cargo=0):
 
 
 def handcart(t,accent=TEAL):
-    """Relief sled with projecting runners and two braces."""
+    """Relief cart with projecting runners and two braces."""
     t.b(0,0,.62,2.15,3.77,.42,WOOD,hard=True)
     for side in (-1,1):
-        t.b(side*.89,0,.26,.16,4.11,.33,BEAM)
+        t.b(side*.89,0,.38,.16,4.11,.29,BEAM)
+        for y in (-1.14,1.14):
+            t.c(side*1.12,y,.56,1.12,1.12,.23,BEAM,p=90)
+            t.c(side*1.24,y,.56,.92,.92,.11,WOOD,p=90)
+            t.c(side*1.31,y,.56,.31,.31,.14,ORE,p=90)
         t.b(side*.89,-2.22,.39,.16,.66,.34,BEAM,r=-30)
         for z in (1.04,1.41):
             t.b(side*1.014,0,z,.145,3.73,.275,WOOD)
@@ -601,36 +324,137 @@ def handcart(t,accent=TEAL):
         t.b(x,-.87,1.3,.114,1.5,.91,BEAM)
 
 
-def village(t):
-    """South ward. Players begin between the hostels looking up the causeway."""
-    for side,col in ((-1,RED),(1,TEAL)):
-        cottage(t.at(22*side,-42,0,180),14,11,7.28,col)
-        cottage(t.at(36*side,-43,0,180),10,10,5.3,col,door=False)
-        cottage(t.at(52*side,-39,0,180-14*side),12,9,6.64,col)
-        lamp(t.at(24*side,-41.68),1.64,lights=True,big=1.25)
-        # Two gate towers frame the long open avenue to the cable station.
-        f = t.at(10.37*side,-39,0,-90*side)
-        tower(f,6.71,10.12,'needle',(0,-90,90))
-        g = f.at(0,-3.68)
-        pennant(g.at(0,0,6.69),2.12,4.68,col)
-        for x in (-2.31,2.31):
-            g.b(x,-.22,1.24,.86,.81,2.48,ASHLAR,hard=True)
-            g.b(x,-.22,2.52,1,.96,.27,FOOT)
-            lamp(g.at(x,-.22),2.66,lights=x*side<0,big=1.24)
-        # Snow-covered inns and relief stalls, aligned with the shelter path.
-        market(t.at(side*14.65,-28.66,0,-side*32),col,1 if side<0 else 2)
-        market(t.at(side*26.21,-39.8,0,180),col,0 if side<0 else 1)
-        cottage(t.at(44*side,-31,0,-side*12),9.7,7,5.61,col)
-        handcart(t.at(19.63*side,-38.75,0,56*side),col)
-        crate(t.at(22.21*side,-37.92),1.12,col)
-        keg(t.at(18.04*side,-29.56))
-        keg(t.at(17.53*side,-30.81),1.19)
-        # The braziers let travellers orient themselves even in heavy snow.
-        firebox(t.at(5.96*side,-29.82),1.62)
-        lamppost(t.at(side*6.12,-21.32,0,0 if side>0 else 180),col,True)
-        lamppost(t.at(side*35.65,-33.77,0,-side*90),col)
-        lamppost(t.at(side*12.42,-47.42,0,180),col)
-    handcart(t.at(-9.53,-32.34,0,-27),RED)
-    crate(t.at(-7.59,-31.83,0,19),1.06,TEAL)
-    crate(t.at(9.42,-32.73,0,-15),1.46,TEAL)
-    keg(t.at(10.98,-33))
+def chimney(t,h,w):
+    t.b(0,0,h*.5,w,w,h,FOOT)
+    for i in range(6):
+        t.b(0,0,h*(.374+i*.118),w*1.13,w*1.13,.59,ORE)
+        t.b(0,0,h*(.374+i*.118)+.46,w*1.06,w*1.06,.23,ASHLAR)
+    t.b(0,0,h,w*1.22,w*1.22,.71,STONE)
+    t.b(0,0,h+.52,w*1.31,w*1.31,.36,IVORY)
+    for j in range(4):
+        a = t.at(0,0,h-1.62,90*j)
+        for i in (-.25,0,.25):
+            a.b(w*i,-.497*w,0,w*.098,.17,1.52,'ff7f4d',g=1.33)
+
+
+def smithy(t):
+    """The west foundry, recognizable by its twin chimneys and copper pipework."""
+    u = t.at(-46,-20,0,90)
+    u.b(0,5.75,5,23,11.5,10,UMBER,hard=True)
+    u.b(0,5.75,.67,23.5,12,1.34,FOOT)
+    for side in (-1,1):
+        # Three-valley roof and a chimney, different heights for easy orientation.
+        chimney(u.at(side*6.83,8.18),23+4.5*side,3.61)
+        for i in (-1,1):
+            u.b(side*5.68+i*2.99,5.86,11.42,7.31,12.54,.49,ORE,p=32*i)
+            u.b(side*5.68+i*2.99,5.86,11.69,7.31,12.54,.24,ROOF,p=32*i)
+        for i in range(-3,4):
+            height = 3.12-.89*abs(i)
+            u.b(side*5.68+i*1.46,5.75,10+height*.5,1.47,11.5,height,WOOD)
+        for x in (2.68,10.44):
+            u.b(side*x,-.31,5.6,.89,1.05,11.2,FOOT,hard=True)
+            for z in (1,1.51,4,6.2,9.1):
+                u.b(side*x,-.34,z,1.12,1.19,.27,ASHLAR)
+        for dx in (-1.21,1.21):
+            lancet(u.at(side*6.33+dx,0,5.06),1.29,3.5,True)
+        pennant(u.at(6.56*side,-.85,10.97),1.26,2.76,RED,False)
+        # Heat exchanger. Overhead pipes branch into the forge and two stacks.
+        for z in (2.84,4.03):
+            u.c(side*6.33,-.51,z,.49,.49,8.67,ORE,p=90)
+            for x in (2.36,4,6.51,8.8,10.61):
+                u.c(side*x,-.51,z,.65,.65,.2,GOLD,p=90)
+        u.c(side*10.61,-.53,2.24,.62,.62,4.48,ORE)
+        u.e(side*10.61,-.53,4.03,.77,.77,.77,GOLD)
+        for x in (5.61,7.73):
+            u.b(side*x,-.42,1.09,1.39,1.33,2.18,BEAM,hard=True)
+            u.c(side*x,-.42,1.19,1.89,1.89,2.38,ORE)
+            for z in (.33,1.81,2.24):
+                u.c(side*x,-.42,z,2.02,2.02,.18,FOOT)
+            u.c(side*x,-.42,2.56,.37,.37,.66,GOLD)
+        side_wall = u.at(side*11.5,5.77,0,90*side)
+        doorway(side_wall,2.4,3.53,RED)
+        for dx in (-3.77,0,3.77):
+            lancet(side_wall.at(dx,0,5.3),1.33,2.73,True,True)
+    u.b(0,-.31,7.57,4,.85,12.51,FOOT,hard=True)
+    u.b(0,-.37,13.56,4.91,1.28,.63,ASHLAR)
+    u.b(0,-.39,14,5.1,1.34,.27,IVORY)
+    u.b(0,-.92,2.63,5,.8,5.26,STONE,hard=True)
+    u.b(0,-1.39,2.35,3.78,.5,4.69,SLIT)
+    u.b(0,-1.64,2.16,2.84,.21,3.77,'ff7f4d',g=1.12)
+    u.b(0,-1.79,1.29,2.77,.11,2,LIT,g=1.26)
+    for i in range(-3,4):
+        u.b(i*.397,-1.912,2.16,.091,.14,3.77,SLIT)
+    arch(u.at(0,-1.18),4.15,3.89,6.44,1.26,.46,ORE)
+    u.l(0,-2.26,2.67,9,2.3)
+    # A high flux of molten ore marks the casting channel.
+    u.b(0,-3.35,.352,2.77,4.22,.704,FOOT,hard=True)
+    u.b(0,-3.35,.721,1.9,4.04,.101,'ff7f4d',g=1.43)
+    for side in (-1,1):
+        u.b(1.164*side,-3.35,.84,.457,4.23,.32,ASHLAR)
+    u.b(0,-5.35,.792,2.79,.43,.27,STONE)
+    # Large flywheel above the hearth.
+    u.c(0,-.77,9.86,3.41,3.41,.31,ORE,r=90)
+    u.c(0,-1,9.86,2.83,2.83,.24,SLIT,r=90)
+    for i in range(12):
+        a = pi*i/6
+        u.b(1.9*sin(a),-.95,9.86+1.9*cos(a),.53,.36,.69,ORE,p=i*30)
+        if i<6:
+            u.b(0,-1.25,9.86,.194,.23,2.94,GOLD,p=i*30)
+    u.c(0,-1.57,9.86,1,1,.66,ORE,r=90)
+    u.c(0,-1.89,9.86,.46,.46,.11,LIT,r=90,g=.77)
+    # Stacked timber for the furnace on the north side.
+    lumber(t.at(-53,-34,0,21))
+    lumber(t.at(-53.86,-31,0,-5))
+    for i in range(4):
+        crate(t.at(-42.3+i*1.7,-29.1,0,7),1.38,RED if i==2 else None)
+    for dx in (-2,0,2):
+        t.b(-32+dx,-9.48,1.12,1.93,1.56,2.24,FOOT,hard=True)
+        for j in range(4):
+            t.b(-32+dx,-9.48,j*.49+.62,2.04,1.68,.42,ORE)
+        t.b(-32+dx,-9.48,2.37,2.06,1.71,.17,IVORY)
+    # Smith's anvil and hammer.
+    a = t.at(-23.4,-26.5,0,17)
+    a.c(0,0,.54,1.51,1.51,1.08,WOOD)
+    a.b(0,0,.48,1.26,1.26,.96,BEAM,hard=True)
+    a.b(0,0,1.16,.98,.83,.16,FOOT)
+    a.b(0,0,1.32,.49,.52,.33,SLIT)
+    a.b(0,0,1.57,1.27,.68,.25,FOOT)
+    a.k(.91,0,1.57,.42,.42,.76,FOOT,p=90)
+    a.b(-.38,0,1.79,.14,.91,.13,WOOD,a=-34)
+    a.b(-.56,-.24,1.828,.41,.18,.26,SLIT,a=-34)
+    for i in range(3):
+        keg(t.at(-42.37,-11.08+i*1.53),1.53 if i==1 else 1.32)
+
+
+def lumber(t):
+    t.b(0,0,.61,4.82,1.78,1.22,BEAM,hard=True)
+    for m in range(4):
+        for i in range(5-m):
+            y = (i-2+m*.5)*.437
+            t.c(0,y,m*.39+.36,.48,.48,4.99,BEAM,p=90)
+            for side in (-1,1):
+                t.c(side*2.511,y,m*.39+.36,.376,.376,.06,PINE,p=90)
+        if m==3:
+            t.c(0,0,1.71,.55,.68,5.01,BEAM,p=90)
+    for side in (-1,1):
+        t.b(side*1.81,0,.18,.36,2.64,.31,ORE)
+        for i in (-1,1):
+            t.b(side*1.81,1.14*i,.65,.21,.21,1.31,WOOD)
+
+
+def rose(t,r):
+    t.c(0,-.15,0,2.18*r,2.18*r,.48,IVORY,r=90)
+    t.c(0,-.36,0,2*r,2*r,.34,SLIT,r=90)
+    t.c(0,-.56,0,1.94*r,1.94*r,.13,TEAL,r=90,g=.38)
+    for i in range(12):
+        a = i*30
+        sx,sy = sin(radians(a)),cos(radians(a))
+        t.b(.652*r*sx,-.677,.652*r*sy,.25*r,.15,.46*r,LIT,p=a,g=.62)
+        t.b(.81*r*sx,-.702,.81*r*sy,.177*r,.15,.177*r,LIT,p=a+45,g=.62)
+        t.b(.624*r*sx,-.787,.624*r*sy,.033*r,.14,.56*r,ORE,p=a)
+    t.c(0,-.85,0,.76*r,.76*r,.28,GOLD,r=90)
+    t.c(0,-1,0,.65*r,.65*r,.19,RED,r=90)
+    for i in range(4):
+        t.b(0,-1.11,0,.072*r,.18,.565*r,LIT,p=i*45,g=1.13)
+
+
