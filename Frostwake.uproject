@@ -1,0 +1,12 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.5",
+    "Category": "Games",
+    "Description": "Two wardens. Three stranded lifts. One last crossing.",
+    "Modules": [
+        { "Name": "Frostwake", "Type": "Runtime", "LoadingPhase": "Default" }
+    ],
+    "Plugins": [
+        { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] }
+    ]
+}

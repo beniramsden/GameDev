@@ -1,0 +1,21 @@
+{
+  "name": "frostwake",
+  "version": "0.1.0",
+  "description": "Frostwake companion web build",
+  "scripts": {
+    "build": "node Tools/bundle.mjs",
+    "start": "node Tools/serve.mjs",
+    "test": "node --test Tests/*.test.mjs"
+  },
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "esbuild": "0.25.10",
+    "peerjs": "1.5.5",
+    "three": "0.178.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
+  },
+  "private": true
+}
