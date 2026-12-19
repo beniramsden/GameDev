@@ -1,0 +1,512 @@
+#include "FrostWorld.h"
+
+#include "Camera/PlayerCameraManager.h"
+#include "Components/BoxComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Dom/JsonValue.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+
+namespace FrostScenery
+{
+enum EShape : uint8 { Box, Cylinder, Cone, Sphere, Light };
+
+struct FPart
+{
+    EShape Shape;
+    FVector Center;
+    FVector Size;
+    FQuat Rotation;
+    FColor Color;
+    bool bSolid;
+    float Glow;
+    FString Tag;
+};
+
+// The source is right-handed, in meters, with +Y north. Exchanging X/Y maps
+// north to UE forward and changes the sign of every axis-angle rotation.
+static TArray<FPart> ReadParts()
+{
+    FString Json;
+    const FString File = FPaths::ProjectContentDir() / TEXT("Data/World.json");
+    TArray<TSharedPtr<FJsonValue>> Rows;
+    if (!FFileHelper::LoadFileToString(Json, *File)
+        || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Rows) || Rows.IsEmpty())
+    {
+        UE_LOG(LogTemp, Fatal, TEXT("Frostwake requires the generated scene at %s"), *File);
+    }
+
+    TArray<FPart> Parts;
+    Parts.Reserve(Rows.Num());
+    for (const auto& Row : Rows)
+    {
+        const auto& V = Row->AsArray();
+        if (V.Num() != 14)
+        {
+            UE_LOG(LogTemp, Fatal, TEXT("Bad Frostwake scene record %d"), Parts.Num());
+        }
+        FPart& P = Parts.AddDefaulted_GetRef();
+        const FString Kind = V[0]->AsString();
+        P.Shape = Kind == TEXT("cyl") ? Cylinder : Kind == TEXT("cone") ? Cone
+            : Kind == TEXT("ball") ? Sphere : Kind == TEXT("light") ? Light : Box;
+        P.Center = FVector(V[2]->AsNumber(), V[1]->AsNumber(), V[3]->AsNumber()) * 100.;
+        P.Size = FVector(V[5]->AsNumber(), V[4]->AsNumber(), V[6]->AsNumber()) * 100.;
+        P.Color = FColor::FromHex(V[7]->AsString());
+        P.Rotation = FQuat(FVector::UpVector, -FMath::DegreesToRadians(V[8]->AsNumber()))
+            * FQuat(FVector::ForwardVector, -FMath::DegreesToRadians(V[9]->AsNumber()))
+            * FQuat(FVector::RightVector, -FMath::DegreesToRadians(V[10]->AsNumber()));
+        P.bSolid = V[11]->AsBool();
+        P.Glow = static_cast<float>(V[12]->AsNumber());
+        P.Tag = V[13]->AsString();
+    }
+    return Parts;
+}
+
+static const TArray<FPart>& Parts()
+{
+    // Plain values only, never shared UObjects between different PIE worlds.
+    static const TArray<FPart> Data = ReadParts();
+    return Data;
+}
+
+template <typename T>
+static T* Attach(AActor* Host, USceneComponent* Parent, bool bStatic = false)
+{
+    T* Component = NewObject<T>(Host);
+    Component->SetMobility(bStatic ? EComponentMobility::Static : EComponentMobility::Movable);
+    Component->SetupAttachment(Parent);
+    return Component;
+}
+
+// Local to one build. Once registered, the components hold their mesh and
+// material references. Each material is shared across all matching batches.
+struct FPalette
+{
+    UStaticMesh* Meshes[4];
+    UMaterialInterface* Material;
+    bool bCustom;
+    TMap<uint64, UMaterialInstanceDynamic*> Colors;
+
+    FPalette()
+    {
+        Meshes[Box] = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+        Meshes[Cylinder] = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+        Meshes[Cone] = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
+        Meshes[Sphere] = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+        for (const UStaticMesh* Mesh : Meshes)
+        {
+            if (!Mesh)
+            {
+                UE_LOG(LogTemp, Fatal, TEXT("Frostwake requires /Engine/BasicShapes in the cook"));
+            }
+        }
+        Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Frostwake/M_Frostwake.M_Frostwake"),
+            nullptr, LOAD_Quiet | LOAD_NoWarn);
+        bCustom = Material != nullptr;
+        if (!Material)
+        {
+            Material = Meshes[Box]->GetMaterial(0);
+            UE_LOG(LogTemp, Warning, TEXT("Using BasicShapes material. Run Tools/materials.py in UE for glow and grain."));
+        }
+    }
+
+    static uint64 Swatch(FColor Color, float Glow, bool bStatic)
+    {
+        return uint64(Color.R) << 16 | uint64(Color.G) << 8 | uint64(Color.B)
+            | uint64(FMath::Clamp(FMath::RoundToInt(Glow * 32.f), 0, 255)) << 24
+            | uint64(bStatic) << 32;
+    }
+
+    UMaterialInstanceDynamic* Surface(AActor* Host, uint64 Key)
+    {
+        if (auto* Found = Colors.Find(Key))
+        {
+            return *Found;
+        }
+        const FColor RGB(uint8((Key >> 16) & 255), uint8((Key >> 8) & 255), uint8(Key & 255));
+        const float Glow = float((Key >> 24) & 255) / 32.f;
+        const bool bStatic = (Key & (uint64(1) << 32)) != 0;
+        UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Material, Host);
+        FLinearColor Color = FLinearColor::FromSRGBColor(RGB);
+        if (!bCustom)
+        {
+            Color *= 1.f + Glow;
+            Color.A = 1.f;
+        }
+        MID->SetVectorParameterValue(TEXT("Color"), Color);
+        if (bCustom)
+        {
+            MID->SetScalarParameterValue(TEXT("Glow"), Glow * 2.2f);
+            MID->SetScalarParameterValue(TEXT("Grain"), bStatic && Glow == 0.f ? 1.f : 0.f);
+            MID->SetScalarParameterValue(TEXT("Roughness"), bStatic ? 0.79f : 0.49f);
+        }
+        Colors.Add(Key, MID);
+        return MID;
+    }
+};
+
+static UInstancedStaticMeshComponent* MeshBatch(AActor* Host, USceneComponent* Parent,
+    UStaticMesh* Mesh, UMaterialInterface* Surface, bool bStatic, bool bAvatar)
+{
+    auto* Batch = Attach<UInstancedStaticMeshComponent>(Host, Parent, bStatic);
+    Batch->SetCanEverAffectNavigation(false);
+    Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Batch->SetGenerateOverlapEvents(false);
+    Batch->SetStaticMesh(Mesh);
+    Batch->SetMaterial(0, Surface);
+    Batch->SetOwnerNoSee(bAvatar);
+    return Batch;
+}
+
+static void AddGeometry(AActor* Host, USceneComponent* Parent, FPalette& Palette,
+    const TArray<const FPart*>& Group, bool bStatic, bool bAvatar, const FVector& Pivot)
+{
+    TMap<uint64, TArray<FTransform>> Batches;
+    for (const FPart* Part : Group)
+    {
+        const uint64 Key = FPalette::Swatch(Part->Color, Part->Glow, bStatic) | uint64(Part->Shape) << 40;
+        const auto Bounds = Palette.Meshes[Part->Shape]->GetBounds();
+        const FVector Scale = Part->Size / (Bounds.BoxExtent * 2.);
+        const FVector Offset = Part->Center - Pivot - Part->Rotation.RotateVector(Scale * Bounds.Origin);
+        Batches.FindOrAdd(Key).Emplace(Part->Rotation, Offset, Scale);
+    }
+    for (const auto& Batch : Batches)
+    {
+        UStaticMesh* Mesh = Palette.Meshes[Batch.Key >> 40];
+        auto* Surface = Palette.Surface(Host, Batch.Key & ((uint64(1) << 40) - 1));
+        auto* Component = MeshBatch(Host, Parent, Mesh, Surface, bStatic, bAvatar);
+        Component->AddInstances(Batch.Value, false, false, false);
+        Component->RegisterComponent();
+    }
+}
+
+static void AddCollision(AActor* Host, USceneComponent* Parent, const FPart& Part)
+{
+    // Analytic boxes match authored dimensions regardless of mesh pivot,
+    // imported collision, rendering detail settings, or visibility changes.
+    auto* Block = Attach<UBoxComponent>(Host, Parent, true);
+    Block->SetCanEverAffectNavigation(false);
+    Block->SetRelativeLocationAndRotation(Part.Center, Part.Rotation);
+    Block->InitBoxExtent(Part.Size * 0.5);
+    Block->SetCollisionProfileName(TEXT("BlockAll"));
+    Block->SetGenerateOverlapEvents(false);
+    Block->CanCharacterStepUpOn = Part.Center.Z + Part.Size.Z * 0.5 <= 1. ? ECB_Yes : ECB_No;
+    Block->RegisterComponent();
+}
+
+static void AddLantern(AActor* Host, USceneComponent* Parent, const FPart& Part)
+{
+    // The light row stores radius in width and power in depth.
+    auto* Lamp = Attach<UPointLightComponent>(Host, Parent);
+    Lamp->SetRelativeLocation(Part.Center);
+    Lamp->SetCastShadows(false);
+    Lamp->SetUseInverseSquaredFalloff(false);
+    Lamp->SetLightFalloffExponent(3.f);
+    Lamp->SetAttenuationRadius(float(Part.Size.Y));
+    Lamp->SetLightColor(FLinearColor::FromSRGBColor(Part.Color), true);
+    Lamp->SetIntensity(float(Part.Size.X) * 0.034f);
+    Lamp->RegisterComponent();
+}
+}
+
+AFrostWorld::AFrostWorld()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.TickInterval = 1.f / 30.f;
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Castle")));
+    GetRootComponent()->SetMobility(EComponentMobility::Static);
+}
+
+void AFrostWorld::BeginPlay()
+{
+    Super::BeginPlay();
+    using namespace FrostScenery;
+
+    const bool bRender = GetNetMode() != NM_DedicatedServer;
+    USceneComponent* Origin = GetRootComponent();
+    TMap<FString, TArray<const FPart*>> Groups;
+    for (const FPart& Part : Parts())
+    {
+        if (Part.bSolid)
+        {
+            AddCollision(this, Origin, Part);
+        }
+        if (bRender && !Part.Tag.StartsWith(TEXT("p"), ESearchCase::CaseSensitive))
+        {
+            if (Part.Shape == Light)
+            {
+                AddLantern(this, Origin, Part);
+            }
+            else
+            {
+                Groups.FindOrAdd(Part.Tag).Add(&Part);
+            }
+        }
+    }
+    if (!bRender)
+    {
+        SetActorTickEnabled(false);
+        return;
+    }
+    FPalette Palette;
+    for (const auto& Group : Groups)
+    {
+        const bool bStatic = Group.Key.IsEmpty();
+        USceneComponent* Parent = Origin;
+        if (!bStatic)
+        {
+            Parent = Attach<USceneComponent>(this, Origin);
+            Parent->RegisterComponent();
+            if (Group.Key == TEXT("car"))
+            {
+                Cars = Parent;
+            }
+            else
+            {
+                FString Left;
+                FString Right;
+                if (!Group.Key.Split(TEXT(":"), &Left, &Right) || Left.Len() < 2)
+                {
+                    UE_LOG(LogTemp, Error, TEXT("Unknown Frostwake tag %s"), *Group.Key);
+                    continue;
+                }
+                const int32 Index = FCString::Atoi(*Left.Mid(1));
+                if (Index < 0 || Index >= 96)
+                {
+                    continue;
+                }
+                FCondition& Condition = Conditions.AddDefaulted_GetRef();
+                Condition.Group = Parent;
+                Condition.Mode = Left[0];
+                Condition.Index = Index;
+                Condition.Value = FCString::Atoi(*Right);
+            }
+        }
+        AddGeometry(this, Parent, Palette, Group.Value, bStatic, false, FVector::ZeroVector);
+        if (!bStatic && Parent != Cars.Get())
+        {
+            Parent->SetVisibility(false, true);
+        }
+    }
+    AddSky();
+    AddSnow();
+}
+
+void AFrostWorld::ApplyState(const int32* State)
+{
+    if (!State)
+    {
+        return;
+    }
+    for (const FCondition& C : Conditions)
+    {
+        USceneComponent* Group = C.Group.Get();
+        const int32 Word = State[C.Index];
+        const bool bVisible = C.Mode == 'R' ? Word == C.Value
+            : C.Mode == 'B' ? (Word & C.Value) != 0 : (Word & C.Value) == 0;
+        if (Group && Group->IsVisible() != bVisible)
+        {
+            Group->SetVisibility(bVisible, true);
+        }
+    }
+    CarTarget = FMath::Clamp(float(State[1]) / 150.f, 0.f, 1.f);
+}
+
+void AFrostWorld::AddSky()
+{
+    using namespace FrostScenery;
+    USceneComponent* Origin = GetRootComponent();
+
+    auto* Sky = Attach<USkyAtmosphereComponent>(this, Origin);
+    Sky->RegisterComponent();
+
+    // A clear cold key across the central path, then a blue fill for the
+    // north faces of the towers. Lanterns get their own warm pools of light.
+    auto* Sun = Attach<UDirectionalLightComponent>(this, Origin);
+    Sun->SetRelativeRotation(FRotator(-25., 42., 0.));
+    Sun->SetAtmosphereSunLight(true);
+    Sun->SetIntensity(4.6f);
+    Sun->SetLightColor(FLinearColor(0.91f, 0.90f, 1.f), true);
+    Sun->SetDynamicShadowDistanceMovableLight(11500.f);
+    Sun->SetDynamicShadowCascades(4);
+    Sun->RegisterComponent();
+
+    auto* Rim = Attach<UDirectionalLightComponent>(this, Origin);
+    Rim->SetRelativeRotation(FRotator(-40., -135., 0.));
+    Rim->SetAtmosphereSunLight(false);
+    Rim->SetIntensity(1.0f);
+    Rim->SetLightColor(FLinearColor(0.36f, 0.58f, 1.f), true);
+    Rim->SetCastShadows(false);
+    Rim->RegisterComponent();
+
+    auto* Haze = Attach<UExponentialHeightFogComponent>(this, Origin);
+    Haze->SetRelativeLocation(FVector(0., 0., 280.));
+    Haze->SetFogDensity(0.033f);
+    Haze->SetFogHeightFalloff(0.085f);
+    Haze->SetFogInscatteringColor(FLinearColor(0.21f, 0.34f, 0.54f));
+    Haze->SetFogMaxOpacity(0.88f);
+    Haze->SetStartDistance(1050.f);
+    Haze->RegisterComponent();
+
+    auto* Ambient = Attach<USkyLightComponent>(this, Origin);
+    Ambient->SetIntensity(1.1f);
+    Ambient->SetLowerHemisphereColor(FLinearColor(0.09f, 0.14f, 0.21f));
+    Ambient->RegisterComponent();
+
+    auto* Look = Attach<UPostProcessComponent>(this, Origin);
+    Look->bUnbound = true;
+    Look->Priority = 5.f;
+    FPostProcessSettings& PP = Look->Settings;
+    PP.bOverride_AutoExposureMethod = true;
+    PP.AutoExposureMethod = AEM_Manual;
+    PP.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+    PP.AutoExposureApplyPhysicalCameraExposure = false;
+    PP.bOverride_AutoExposureBias = true;
+    PP.AutoExposureBias = -0.60f;
+    PP.bOverride_BloomIntensity = true;
+    PP.BloomIntensity = 0.42f;
+    PP.bOverride_VignetteIntensity = true;
+    PP.VignetteIntensity = 0.30f;
+    PP.bOverride_MotionBlurAmount = true;
+    PP.MotionBlurAmount = 0.f;
+    Look->RegisterComponent();
+}
+
+void AFrostWorld::AddSnow()
+{
+    using namespace FrostScenery;
+    FPalette Palette;
+    const uint64 Swatch = FPalette::Swatch(FColor(195, 224, 246), 0.5f, false);
+    Snow = MeshBatch(this, GetRootComponent(), Palette.Meshes[Box],
+        Palette.Surface(this, Swatch), false, false);
+    Snow->SetCastShadow(false);
+    FRandomStream Stream(4177);
+    constexpr int32 Count = 640;
+    SnowSeeds.Reserve(Count);
+    SnowTransforms.Reserve(Count);
+    for (int32 I = 0; I < Count; ++I)
+    {
+        SnowSeeds.Emplace(Stream.FRand() * 3000., Stream.FRand() * 3000., Stream.FRand() * 1400.);
+        const float Size = Stream.FRandRange(.006f, .021f);
+        SnowTransforms.Emplace(FRotator(-12., 35., 15.).Quaternion(),
+            FVector(0., 0., -2000.), FVector(Size, Size, Size * 1.7f));
+    }
+    Snow->AddInstances(SnowTransforms, false, false, false);
+    Snow->RegisterComponent();
+}
+
+void AFrostWorld::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    if (Cars && CarProgress != CarTarget)
+    {
+        // Smooth network samples. A rejoining warden sees the current rescue.
+        CarProgress = FMath::Abs(CarProgress - CarTarget) > 0.08f
+            ? CarTarget : FMath::FInterpConstantTo(CarProgress, CarTarget, DeltaSeconds, 1.f / 12.f);
+        const float Ease = CarProgress * CarProgress * (3.f - 2.f * CarProgress);
+        Cars->SetRelativeLocation(FVector(-4500., 0., -540.) * Ease);
+    }
+
+    const APlayerController* Local = GetWorld()->GetFirstPlayerController();
+    if (!Snow || !Local || !Local->PlayerCameraManager)
+    {
+        return;
+    }
+    // Wrap a field of flakes in world space. Walking moves through the snow
+    // instead of dragging the flakes around with the camera.
+    const FVector Eye = Local->PlayerCameraManager->GetCameraLocation();
+    const double Time = GetWorld()->GetTimeSeconds();
+    const double Gust = 74. * FMath::Sin(Time * 0.80);
+    auto Wrap = [](double Value, double Period)
+    {
+        return Value - Period * FMath::FloorToDouble(Value / Period + 0.5);
+    };
+    for (int32 I = 0; I < SnowSeeds.Num(); ++I)
+    {
+        const FVector& Seed = SnowSeeds[I];
+        const FVector Offset(
+            Wrap(Seed.X + Time * 47. + Gust - Eye.X, 3000.),
+            Wrap(Seed.Y + Time * (29. + I % 19) - Eye.Y, 3000.),
+            Wrap(Seed.Z - Time * (84. + I % 59) - Eye.Z, 1400.));
+        FVector Location = Eye + Offset;
+        if (Offset.SizeSquared() < 150. * 150. || Location.Z < 4.)
+        {
+            Location.Z = -2000.;
+        }
+        SnowTransforms[I].SetLocation(Location);
+    }
+    Snow->BatchUpdateInstancesTransforms(0, SnowTransforms, false, true, true);
+}
+
+UFrostAvatarRig::UFrostAvatarRig()
+{
+    PrimaryComponentTick.bCanEverTick = true;
+    PrimaryComponentTick.TickInterval = 1.f / 30.f;
+}
+
+void UFrostAvatarRig::TickComponent(float DeltaTime, ELevelTick TickType,
+    FActorComponentTickFunction* ThisTickFunction)
+{
+    Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+    if (Pivots.Num() != 4 || !GetOwner())
+    {
+        return;
+    }
+    const float Speed = FMath::Clamp(float(GetOwner()->GetVelocity().Size2D()) / 600.f, 0.f, 1.f);
+    Pace = FMath::FInterpTo(Pace, Speed, DeltaTime, 12.f);
+    Phase = FMath::Fmod(Phase + DeltaTime * (6.f + Pace * 7.f), 2.f * PI);
+    const float Angle = FMath::Sin(Phase) * Pace;
+    constexpr float Swing[] = {0.56f, -0.56f, -0.40f, 0.40f};
+    for (int32 I = 0; I < 4; ++I)
+    {
+        Pivots[I]->SetRelativeRotation(FQuat(FVector::ForwardVector, Swing[I] * Angle));
+    }
+}
+
+USceneComponent* AFrostWorld::BuildAvatar(AActor* Host, USceneComponent* Parent, int32 Slot)
+{
+    using namespace FrostScenery;
+    if (!Host || !Parent || Host->GetNetMode() == NM_DedicatedServer)
+    {
+        return nullptr;
+    }
+
+    auto* Rig = Attach<UFrostAvatarRig>(Host, Parent);
+    Rig->SetRelativeRotation(FRotator(0., -90., 0.));
+    Rig->RegisterComponent();
+    const FString Prefix = Slot == 0 ? TEXT("p0") : TEXT("p1");
+    TMap<FString, TArray<const FPart*>> Groups;
+    for (const FPart& Part : Parts())
+    {
+        if (Part.Tag.StartsWith(Prefix, ESearchCase::CaseSensitive))
+        {
+            Groups.FindOrAdd(Part.Tag).Add(&Part);
+        }
+    }
+
+    FPalette Palette;
+    AddGeometry(Host, Rig, Palette, Groups.FindOrAdd(Prefix), false, true, FVector::ZeroVector);
+    const TCHAR* Suffixes[] = { TEXT(":L"), TEXT(":R"), TEXT(":A"), TEXT(":B") };
+    for (int32 I = 0; I < 4; ++I)
+    {
+        const FVector Pivot(0., 0., I < 2 ? 86. : 139.);
+        auto* Joint = Attach<USceneComponent>(Host, Rig);
+        Joint->SetRelativeLocation(Pivot);
+        Joint->RegisterComponent();
+        Rig->Pivots.Add(Joint);
+        AddGeometry(Host, Joint, Palette, Groups.FindOrAdd(Prefix + Suffixes[I]), false, true, Pivot);
+    }
+    return Rig;
+}
