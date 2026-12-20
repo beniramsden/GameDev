@@ -77,6 +77,7 @@ struct Run
     }
     void blocked(int slot,int id,int dir = 1)
     {
+        if (trace) return;
         auto saved = s;
         action(slot,id,dir);
         REQUIRE(saved == s);
@@ -303,34 +304,69 @@ void relays(Run& g)
     Melody order{};
     for (int step = 0; step < 6; ++step)
     {
-        if (!g.trace)
-        {
-            g.blocked(1,51);
-            g.blocked(0,50,-1);
-            g.action(0,50);
-            g.wait(150);
-            REQUIRE(!g.s[57]);
-            g.action(0,50);
-            g.disconnect();
-            REQUIRE(!g.s[57] && g.s[50] == step);
-        }
-        g.action(0,50);
         const auto dispatch = g.read(0,50);
-        REQUIRE(g.read(1,50) != dispatch);
         int post = -1;
         for (int j = 0; j < 6; ++j)
             if (dispatch.find("Call " + symbols[j]) != std::string::npos) post = 51+j;
         REQUIRE(post >= 51 && post <= 56);
         REQUIRE(done.insert(post).second);
         order[step] = post;
+        const auto plate = g.read(1,post);
+        const auto inletPos = plate.find("Inlet ");
+        REQUIRE(inletPos != std::string::npos);
+        const int inlet = plate[inletPos+6]-'0';
+        REQUIRE(inlet >= 1 && inlet <= 3);
+        for (int changes = 0; changes < 3; ++changes)
+        {
+            const auto console = g.read(0,50);
+            const auto dial = console.find("Feed ");
+            REQUIRE(dial != std::string::npos);
+            if (console[dial+5]-'0' == inlet) break;
+            if (!g.trace) g.blocked(0,50);
+            g.action(0,50,-1);
+        }
+        if (!g.trace)
+        {
+            g.blocked(1,post);
+            g.action(0,50);
+            g.wait(120);
+            REQUIRE(!g.s[57]);
+            g.action(0,50);
+            g.disconnect();
+            REQUIRE(!g.s[57] && g.s[50] == step);
+        }
+        g.action(0,50);
+        auto orders = g.read(0,50);
+        REQUIRE(g.read(1,50) != orders);
+        auto start = orders.find("aloud:");
+        REQUIRE(start != std::string::npos);
+        std::istringstream calls(orders.substr(start+6));
+        std::string word;
+        int strokes[3]{};
+        const int n = 1 + step/2;
+        for (int i = 0; i < n; ++i)
+        {
+            REQUIRE(calls >> word);
+            REQUIRE(word == "ADD" || word == "CUT");
+            strokes[i] = word == "ADD" ? 1 : -1;
+        }
         if (!g.trace)
         {
             g.blocked(0,post);
             g.blocked(1,post == 56 ? 51 : post+1);
+            g.blocked(0,50,-1);
+            for (int i = 0; i < n-1; ++i) g.action(1,post,strokes[i]);
+            g.action(1,post,-strokes[n-1]);
+            REQUIRE(!g.s[57] && !g.s[60] && g.s[50] == step);
+            g.action(0,50);
         }
-        g.wait(149);
+        g.wait(119);
         REQUIRE(g.s[57] == 1);
-        g.action(1,post);
+        for (int i = 0; i < n; ++i)
+        {
+            REQUIRE(g.read(1,post).find("1 s") != std::string::npos);
+            g.action(1,post,strokes[i]);
+        }
         REQUIRE(g.s[50] == step+1);
         REQUIRE(g.s[2] & (1 << (post-51)));
         REQUIRE(!g.s[57]);
@@ -442,7 +478,7 @@ int main(int argc,char** argv)
     REQUIRE(seenBearings.size() == 64);
     REQUIRE(seenOrders.size() > 600);
     REQUIRE(seenBrakes.size() == 36);
-    std::cout << "PASS 4098 full rescues across 120 system orders. Unique solvable variants covered:\n"
+    std::cout << "PASS 4098 base rescues across 120 orders (other six systems simulated). Variants covered:\n"
               << seenCoils.size() << " pipe layouts, " << seenSongs.size() << " melodies, "
               << seenManifests.size() << " manifests, " << seenBearings.size() << " bearing pairs, "
               << seenOrders.size() << " relay routes, " << seenBrakes.size() << " brake patterns.\n";

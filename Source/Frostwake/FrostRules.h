@@ -392,20 +392,20 @@ inline const char* keeper(int id, int done)
     {
         case 1:
             if (done & Rescue)
-                return "Look at those faces against the glass!\n"
-                       "The first winter in years with no empty chairs.";
+                return "Nico always comes home for the spring fair.\n"
+                       "Even with the Duke's men at the gate.";
             if ((done & Ready) == Ready)
-                return "All five lamps are green. Hurry north.\n"
+                return "All eleven lamps are green. Hurry north.\n"
                        "Vesa needs a hand on each brake.";
-            return "Three cars hung over the pass when the ice hit.\n"
-                   "Twenty-seven people, and one of them's my son.\n"
-                   "Restore the four corners and the central line.\n"
-                   "Then take both brakes at the north gate.\n"
+            return "An avalanche stranded three cars above us.\n"
+                   "The ledger says twenty-six. I count one more.\n"
+                   "My Nico went up the pass and never came back.\n"
+                   "Restore eleven systems, then the north brakes.\n"
                    "E   Ask where to start";
         case 2:
             if (done & Foundry)
                 return "Hear it? Even the oil is moving again.\n"
-                       "I'll tend the fire. Go bring them home.";
+                       "Nico borrowed my good wrench this morning.";
             speech = "The return line burst. I cut nine good pieces.\n"
                      "Heat every fitting from the upper left feed\n"
                      "to the lower right drain. No loops, no leaks.\n"
@@ -414,7 +414,7 @@ inline const char* keeper(int id, int done)
         case 3:
             if (done & Belfry)
                 return "They flashed their lanterns back. All three!\n"
-                       "I didn't know if sound would cross that wind.";
+                       "The third used Nico's funny little flourish.";
             speech = "One call per car. Three low and high pairs.\n"
                      "One of you plays lows, the other replies.\n"
                      "Read the marks on BOTH halves of the rack.\n"
@@ -423,7 +423,7 @@ inline const char* keeper(int id, int done)
         case 4:
             if (done & Yard)
                 return "The deck just rose a finger's breadth.\n"
-                       "That's enough to clear the rocks below.";
+                       "One extra rider can make all the difference.";
             speech = "The load slipped downhill. Right is positive.\n"
                      "Your gauges are different. One reads chain,\n"
                      "one reads pull. Call out BOTH targets.\n"
@@ -433,24 +433,24 @@ inline const char* keeper(int id, int done)
             if (done & Survey)
                 return "That's the pilot lamp! I'll keep the beam\n"
                        "on them until they reach the platform.";
-            speech = "Ice throws false lights all over the ridge.\n"
+            speech = "Glass on the ridge throws back false lights.\n"
                      "There's one signal both scopes can see.\n"
                      "My east lens is mirrored. Read its three\n"
                      "colours backwards, then compare with west.";
             break;
         case 6:
             if (done & Relay)
-                return "Six posts singing in the snow. Beautiful.\n"
-                       "I'm taking the runners some dry gloves.";
-            speech = "One of you, stay at the dispatch table.\n"
-                     "Send a pulse and call its destination.\n"
-                     "The other has fifteen seconds to ground it.\n"
-                     "The posts circle this court. Read their names.";
+                return "All six singing. Hear that? I used to run\n"
+                       "these lines with Nico after market day.";
+            speech = "Dispatch calls the next post in the square.\n"
+                     "Run there. Read the inlet number back.\n"
+                     "Dispatch sends water down that feed and\n"
+                     "calls the strokes. Work your valve in order.";
             break;
         case 7:
             if (done & Rescue)
-                return "Twenty-seven on the manifest, twenty-seven\n"
-                       "back. I'll walk the last one home myself.";
+                return "He climbed aboard to save the third car.\n"
+                       "Tell the Duke we found his order too late.";
             speech = "Each brake reads the OTHER cable's tension.\n"
                      "Call your reading and obey your partner's.\n"
                      "Haul in slack. Ease a tight cable.\n"
@@ -467,11 +467,11 @@ inline const char* objective(const int* s)
     if ((s[0] & Ready) == Ready)
         return "All systems ready. Take both brakes north\n"
                "of the court and speak to Engineer Vesa.";
-    return "Bring three stranded cars back to Frostwake.\n"
-           "SW Foundry     SE Belfry     Centre Relays\n"
-           "NW Ballast     NE Survey     North Brakes\n"
-           "Restore five systems in any order. Ask keepers\n"
-           "for clues, then take the northern brakes.";
+    return "Bring three stranded cars back to Vespera.\n"
+           "Restore eleven systems across the town.\n"
+           "Start anywhere. Ask the keepers for clues.\n"
+           "When every system is ready, meet at the\n"
+           "north brakes to bring the cars down.";
 }
 
 inline void board(Card& out, const int* s, int id)
@@ -531,7 +531,7 @@ inline void trucks(Card& out, const int* s, int slot)
 inline void scopes(Card& out, const int* s, int id)
 {
     static constexpr const char* bearings[8] = {"N","NE","E","SE","S","SW","W","NW"};
-    static constexpr const char* colours[3] = {"Red", "Gold", "Ice"};
+    static constexpr const char* colours[3] = {"Red", "Gold", "Blue"};
     const int code = flash(s,id,s[id]);
     out.add("Bearing ").add(bearings[s[id]]).add("     ").add(colours[code/9])
        .add(" - ").add(colours[code/3%3]).add(" - ").add(colours[code%3])
@@ -547,27 +547,35 @@ inline void posts(Card& out, const int* s, int slot, int id)
 {
     static constexpr const char* names[6] = {"Fir", "Mill", "Fox", "Sun", "Star", "Crow"};
     static constexpr const char* points[6] = {"SW", "S", "SE", "NE", "N", "NW"};
-    out.add("Relay line    ").number(s[50]).add(" / 6 live\n");
+    const int j = s[51+s[50]] - 51;
+    out.add("Water relays    ").number(s[50]).add(" / 6 live");
     if (id == 50)
     {
+        out.add("\nCall ").add(names[j]).add("  /  ").add(points[j]).add("  to the runner.\n");
         if (s[57] && s[58] == slot+1)
         {
-            const int j = s[51+s[50]]-51;
-            out.add("Call ").add(names[j]).add("  /  ").add(points[j])
-               .add("  to your runner!   ").seconds(s[57]).add("\n");
+            out.add("Read these strokes aloud:");
+            for (int k = 0; k < pulseLength(s); ++k)
+                out.add(valve(s,k) > 0 ? "  ADD" : "  CUT");
+            out.add("\nRunner: ").number(s[60]).add(" / ").number(pulseLength(s))
+               .add("     Remaining: ").seconds(s[57]);
         }
-        else out.add("Call the live post to your partner.\n");
-        out.add("SW Fir     S Mill     SE Fox\n")
-           .add("NW Crow    N Star    NE Sun\n")
-           .add("E   Send pulse for 15 s");
+        else if (s[57]) out.add("Run to the post. Follow dispatch's calls.");
+        else
+            out.add("Ask for the inlet. Match your feed.\n")
+               .add("Feed ").number(s[59]).add("   Q   Change feed     E   Send for 12 s\n")
+               .add("Read strokes aloud once the valve opens.");
     }
     else
     {
-        if (s[2] & (1 << (id-51))) { out.add("Grounded. Run to the next post."); return; }
-        if (s[57])
-            out.add("Current live for ").seconds(s[57]).add(".\nE   Ground if called by dispatch");
-        else
-            out.add("Ask your partner at the centre table\nto send current. Ground it here if called.");
+        if (s[2] & (1 << (id-51))) { out.add("\nValve sealed. Run to the next post."); return; }
+        out.add("\nInlet ").number(s[76+id-51]).add("     Tell dispatch this number.\n");
+        if (s[57] && j == id-51)
+            out.add("Follow the called strokes.   ").seconds(s[57])
+               .add("\nStrokes: ").number(s[60]).add(" / ").number(pulseLength(s))
+               .add("\nE   ADD flow     Q   CUT flow");
+        else out.add("Wait here if this is the called post.\n")
+                .add("Dispatch sends water from the centre table.");
     }
 }
 
@@ -582,6 +590,7 @@ inline void brakes(Card& out, const int* s, int id)
         out.add("\n");
         if (!(s[0] & Yard)) out.add("NW Ballast   ");
         if (!(s[0] & Survey)) out.add("NE Survey");
+        if ((s[0] & 4032) != 4032) out.add("\nOther workshops around the town. Check map.");
         return;
     }
     const int other = 123-id;
@@ -605,11 +614,11 @@ inline const char* describe(const int* s, int slot, int id)
     buffer[0] = 0;
     if (id == -1) return objective(s);
     if (id == -2)
-        return "Twenty-seven names. Twenty-seven answers.\n"
-               "At dawn the last car clears the ridge. Mara's\n"
-               "son jumps down before the door is fully open.\n"
-               "For the first time all winter, the watch ends\n"
-               "with two wardens walking home together.";
+        return "Twenty-six names. Twenty-seven voices.\n"
+               "Nico steps from the car the Duke abandoned.\n"
+               "Mara sets down the ledger and runs.\n"
+               "Above the market, three bells answer the\n"
+               "first birds of spring.";
     if (id >= 1 && id <= 7)
     {
         out.add(keeper(id,s[0]));
@@ -617,7 +626,7 @@ inline const char* describe(const int* s, int slot, int id)
     }
     else if (id == 10 || id == 11)
     {
-        if (s[0] & Foundry) return "All nine fittings hot. The drive is thawed.";
+        if (s[0] & Foundry) return "All nine fittings hot. The drums turn again.";
         board(out,s,id);
     }
     else if (id >= 21 && id <= 24)
@@ -637,7 +646,7 @@ inline const char* describe(const int* s, int slot, int id)
     }
     else if (id >= 50 && id <= 56)
     {
-        if (s[0] & Relay) return "All six posts grounded. The north gate has power.";
+        if (s[0] & Relay) return "All six lines supply water to the drive.";
         posts(out,s,slot,id);
     }
     else if (id == 61 || id == 62)

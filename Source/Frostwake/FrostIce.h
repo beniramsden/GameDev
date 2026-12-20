@@ -220,7 +220,7 @@ inline int act(int* s,int slot,int id,int dir,const float* xy)
             release(s,0); s[i]=0;
             return Released;
         }
-        if (s[193-i]==hand) return Busy;
+        if (s[id==71 ? 96 : 97]==hand) return Busy;
         if (id==71 && xy[slot*2+1]>-3.75f) return AtBank;
         s[i]=hand;
         if (id==71) { s[98]=s[100]=s[102]=0; return Clipped; }

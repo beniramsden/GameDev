@@ -6,6 +6,7 @@ import math
 import re
 import castle
 import props
+import ice, cargo, flame
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,6 +43,9 @@ def generate():
     scene = Scene()
     castle.build(scene)
     props.build(scene)
+    ice.build(scene)
+    cargo.build(scene)
+    flame.build(scene)
     data = ROOT / 'Content/Data'
     data.mkdir(exist_ok=True,parents=True)
     for name,value in [('World',scene.world),('Targets',scene.targets)]:

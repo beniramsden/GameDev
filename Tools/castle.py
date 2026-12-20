@@ -664,3 +664,321 @@ def build(s):
     ground(t)
     palazzo(t)
     smithy(t)
+    market_ward(t)
+    basilica(t)
+    winery(t)
+    garden(t)
+
+
+def cypress(t,h,hard=True,detail=0):
+    t.c(0,0,h*.22,.056*h,.056*h,.44*h,BEAM)
+    if hard:
+        t.b(0,0,1.02,h*.052,h*.052,2.04,BEAM,hard=True)
+    t.e(0,0,h*.52,h*.218,h*.184,h*.754,FIR)
+    t.e(.009*h,0,h*.754,h*.137,h*.124,h*.492,FIR,p=1.7)
+    for i in range(detail):
+        a=i*2.4
+        z=.25+.616*i/detail
+        t.e(h*.061*sin(a),h*.057*cos(a),h*z,.097*h,.091*h,.21*h,
+            LEAF if i%3==0 else FIR,a=degrees(a),r=-12)
+
+
+def potted(t,col=ROOF,flowers=True,hard=True):
+    t.b(0,0,.357,.629,.629,.714,col,hard=hard)
+    t.e(0,0,.481,.975,.975,1,col)
+    t.c(0,0,.822,.818,.818,.162,TILE)
+    t.c(0,0,.911,.718,.718,.052,FOOT)
+    if flowers:
+        for i in range(8):
+            a=i*2.4
+            t.e(.284*cos(a),.284*sin(a),1.019+.124*sin(i),.669,.38,.435,LEAF,a=degrees(a))
+            t.e(.388*cos(a),.388*sin(a),1.194+.121*sin(i),.213,.182,.216,
+                ('ed455a','f8b145','ffebd8')[i%3])
+
+
+def laundry(t,w,festival=False):
+    """Hanging clothes with a parabolic sag between neighbouring balconies."""
+    n=round(w/(.932 if festival else 1.59))
+    step=w/n
+    z0=0
+    for i in range(n):
+        x=i*step-w*.5
+        z1=1.56*(((i+1)*2/n-1)**2-1)
+        t.stroke(x,z0,x+step,z1,0,.05,.05,BEAM)
+        f=t.at(x+step*.5,0,(z0+z1)*.5)
+        if festival:
+            col=(RED,CREAM,TEAL,GOLD)[i%4]
+            f.b(0,0,-.219,.636,.054,.478,col,r=9)
+            f.b(0,.067,-.43,.447,.061,.447,col,p=45,r=7)
+        elif i%4!=0:
+            col=(TEAL,CREAM,PEACH,IVORY,RED)[i%5]
+            h=(.88,1.46,1.13,2.18)[i%4]
+            f.b(0,0,-h*.474,1.048,.068,h,col,p=(i%5-2)*4,r=4)
+            f.b(0,.063,-h*.84,1.058,.075,.076,IVORY,p=(i%5-2)*4,r=4)
+            for s in (-1,1):
+                f.b(.39*s,0,.028,.061,.122,.225,WOOD)
+        z0=z1
+
+
+def loggia(t,n,step=4.32):
+    """Strolling arcade bounding the market."""
+    span=step*n
+    t.b(0,2.26,6.597,span+.67,5.32,.731,ASHLAR)
+    t.b(0,2.26,7.067,span+.99,5.68,.222,IVORY)
+    t.b(0,2.26,7.846,span+1.29,5.91,.211,ROOF,r=13)
+    for i in range(n+1):
+        x=step*(i-n*.5)
+        column(t.at(x),4.31)
+        if i<n:
+            arch(t.at(x+step*.5),step,4.31,6.42,.636,.496,IVORY,False)
+        if i==0 or i==n:
+            arch(t.at(x,2.27,0,90),4.54,4.31,6.42,.61,.473,IVORY,False)
+            column(t.at(x,4.54),4.31)
+            t.b(x,2.27,7.59,.34,5.32,.541,BEAM,r=13)
+            t.b(x,-.65,5.06,.171,1.67,.155,ORE)
+            lamp(t.at(x,-1.271),3.98,lights=True,big=1.01)
+        else:
+            pennant(t.at(x,-.514,6.32),1.134,3.33,RED if i%2 else TEAL)
+
+
+def market_ward(t):
+    """Between the two loggias lie the baker's guild and the cloth traders."""
+    for side,col in ((-1,RED),(1,TEAL)):
+        a=-90*side
+        villa(t.at(side*16.32,-42,0,a),12.17,8.54,12.2 if side<0 else 14.42,
+              OCHRE if side<0 else PEACH,col,2)
+        loggia(t.at(side*11.89,-42,0,a),3,4.04)
+        villa(t.at(side*23.72,-32.22,0,a),8.25,9.46,10.62,
+              ROSE if side<0 else MINT,FIR,1)
+        villa(t.at(side*12.17,-49.91,0,180),12.77,7.87,8.76,PEACH,FIR,1)
+        market(t.at(side*14,-35.67,0,180),col,0 if side<0 else 2)
+        market(t.at(side*18.86,-26.86,0,-16*side),GOLD if side<0 else RED,1)
+        market(t.at(side*9.97,-27.53,0,23*side),TEAL if side<0 else RED,0)
+        crate(t.at(side*16.77,-37.99,0,-8),1.27,col)
+        keg(t.at(side*17.88,-37.58))
+        handcart(t.at(side*19.91,-32.48,0,-12*side),col)
+        # Vertical accents on the corners frame the distant civic dome.
+        potted(t.at(side*6.52,-35.15),ROOF,False)
+        cypress(t.at(side*6.52,-35.15,.78),7.76 if side<0 else 8.89,False,15)
+        potted(t.at(side*7.47,-35.49))
+        potted(t.at(side*7.27,-34.28))
+        potted(t.at(side*11.41,-37.93))
+        lamppost(t.at(side*6.02,-26.13,0,0 if side>0 else 180),col,True)
+        laundry(t.at(side*19.12,-35.75,9.67,-31*side),9.6)
+        laundry(t.at(side*17.49,-29.41,6.91,-12*side),12.4,True)
+        for x in (10.82,22.47):
+            f=t.at(x*side,-29.41,0,0)
+            f.b(0,0,3.47,.217,.217,6.94,BEAM,hard=True)
+            f.e(0,0,7,.34,.34,.34,GOLD)
+        # Tall houses rise beyond the roofs.
+        villa(t.at(side*35.2,-41.21,0,180),15.12,10.59,9.51,MINT if side>0 else CREAM,col,1)
+        villa(t.at(side*49.9,-41.64,0,180),12.57,10.49,11.42,PEACH if side>0 else ROSE,col,0)
+        laundry(t.at(side*31.52,-38.66,7.85,-59*side),10.5)
+        for j in range(3):
+            cypress(t.at((29.54+j*3.19)*side,-38.63),7.2+j*1.81,True,6)
+    villa(t.at(0,-51.72,0,180),10.84,6.21,12.47,CREAM,FIR,1)
+    # A portico links the inns above the southern street.
+    laundry(t.at(0,-43.5,10.51),32.89,True)
+    for x in (-46,46):
+        market(t.at(x,-37.92,0,180),TEAL,2)
+
+
+def campanile(t):
+    """The bronze bells on the east side identify the sound puzzle from afar."""
+    w=6.23
+    t.b(0,0,13,w,w,26,CREAM,hard=True)
+    t.b(0,0,1.24,w+.31,w+.31,2.48,STONE)
+    for z in (2.54,9,15.54,22.1,25.97):
+        t.b(0,0,z,w+.31,w+.31,.389,ASHLAR)
+        t.b(0,0,z+.28,w+.51,w+.51,.167,IVORY)
+    for i in range(4):
+        u=t.at(0,0,0,i*90).at(0,-w*.5)
+        for z in (4,10.1,16.6):
+            for side in (-1,1):
+                lancet(u.at(side*.98,0,z),1.05,3.43,z==10.1)
+        for x in (-1.86,-.62,.62,1.86):
+            u.b(x,-.12,24,.65,.21,1.94,SLIT)
+        column(u.at(-w*.46,.25,26.18),4.66,.78,False)
+        arch(u.at(0,.25,26.18),w*.92,4.66,6.95,.77,.69,IVORY,False)
+        u.b(w*.478,-.07,13,.44,.38,25.79,ASHLAR)
+    t.b(0,0,33.47,w+.82,w+.82,1.04,IVORY)
+    t.b(0,0,34.12,w+1.03,w+1.03,.284,TILE)
+    dome(t.at(0,0,34.27),6.24,False,TEAL)
+    t.c(0,0,39.18,.136,.136,2.09,ORE)
+    t.b(0,0,39.91,1.17,.119,.139,ORE)
+    t.c(0,0,32.15,.34,.34,2.62,ORE)
+    t.e(0,0,30.8,2.46,2.46,2.07,GOLD)
+    t.c(0,0,30.21,2.52,2.52,1.37,ORE)
+    t.k(0,0,30.08,3.78,3.78,1.96,GOLD)
+    t.c(0,0,29.08,3.86,3.86,.286,ORE)
+    t.e(0,0,28.63,.74,.74,.74,GOLD)
+
+
+def basilica(t):
+    u=t.at(46,-22,0,-90)
+    u.b(0,6.94,6.3,16.47,13.88,12.6,CREAM,hard=True)
+    for z in (.51,5.4,12.31):
+        u.b(0,6.94,z,16.88,14.26,.68,ASHLAR)
+        u.b(0,6.94,z+.46,17.22,14.69,.34,IVORY)
+    for side in (-1,1):
+        column(u.at(7.84*side,-.189),11.68,.87,True)
+        column(u.at(3.15*side,-.189),11.68,.87,True)
+        lancet(u.at(5.43*side,0,6.07),1.98,4.91,True,True)
+        shutter(u.at(5.43*side,0,1.18),1.85,2.79,TEAL)
+        lamp(u.at(3.15*side,-.847),3.48,lights=True,big=1.18)
+        # Side aisle windows.
+        for j in range(3):
+            side_aisle=u.at(8.23*side,2.63+4.22*j,0,90*side)
+            lancet(side_aisle.at(0,0,6.37),2.08,4.2,True,True)
+            lancet(side_aisle.at(0,0,1.48),1.44,2.95,False,True)
+    doorway(u,3.21,3.77,RED)
+    rose(u.at(0,0,8.71),2.731)
+    dome(u.at(0,7.52,13.05),12.48,True,TEAL)
+    # Classical pediment framing the entrance.
+    for i in range(9):
+        u.b(0,.326,12.96+i*.31,16.22-i*1.79,1.61,.357,IVORY)
+    for side in (-1,1):
+        u.stroke(0,15.82,8.57*side,12.94,.388,.44,2.39,ROOF)
+    u.c(0,-.49,14.11,1.72,1.72,.21,ASHLAR,r=90)
+    u.c(0,-.64,14.11,1.27,1.27,.14,ORE,r=90)
+    campanile(t.at(49.18,-10.95,0,-90))
+    for x in (28.8,35.2):
+        # Seat and backrest share one horizontal blocking volume.
+        t.b(x,-10.5,.459,3.43,.793,.53,WOOD,hard=True)
+        t.b(x,-10.09,.864,3.42,.173,.89,BEAM)
+        for j in (-1,1):
+            t.b(x+j*1.42,-10.5,.266,.27,.811,.532,ASHLAR)
+    for y in (-27.61,-16.39):
+        potted(t.at(43.82,y))
+    for j in range(3):
+        cypress(t.at(41.12+1.41*j,-32.73),8.85+j*.82,True,9)
+
+
+def vineyard(t,rows):
+    """A pergola woven with grape leaves, beside the northern storehouses."""
+    for j in range(rows):
+        u=t.at(j*3.22)
+        u.b(0,0,.293,1.72,10.07,.586,ASHLAR,hard=True)
+        u.b(0,0,.599,1.39,9.71,.082,GRASS)
+        for i in (-1,0,1):
+            u.b(0,i*4.52,1.762,.184,.233,3.51,BEAM)
+            u.b(0,i*4.52,3.24,1.81,.21,.28,WOOD)
+        for side in (-1,1):
+            u.b(side*.68,0,3.49,.17,10.37,.213,WOOD)
+        for i in range(10):
+            y = i-4.56
+            u.e(.28*cos(i),y,3.63,2.32,1.73,.981,LEAF,a=i*41)
+            u.e(.67*sin(i),y,3.96,1.61,1.34,.799,OLIVE,a=i*37)
+            if i%2:
+                u.e(.822,y,3.25,.379,.46,.707,'654561')
+                u.e(-.931,y,3.16,.361,.46,.619,'654561')
+
+
+def winery(t):
+    """Wine casks, the northwestern weigh house and its hoisting gear."""
+    villa(t.at(-46,19,0,90),17.47,10.31,11.42,ROSE,FIR,2)
+    loggia(t.at(-41.39,19,0,90),4,4.27)
+    for i in range(4):
+        keg(t.at(-44.49,12.48+i*1.22),1.78)
+        keg(t.at(-44.53,22.07+i*1.23),1.87)
+    vineyard(t.at(-55,35),4)
+    vineyard(t.at(-55,44),3)
+    keg(t.at(-39.76,34.38),1.83)
+    keg(t.at(-39.84,36.06),1.43)
+    keg(t.at(-38.42,37.52),1.66)
+    for i in range(4):
+        crate(t.at(-41.66+1.728*i,42.78),1.54,RED)
+        if i%2==0:
+            crate(t.at(-41.66+1.728*i,42.78,1.56),1.43,RED,False)
+    handcart(t.at(-30.95,33.25,0,-31),RED)
+    lumber(t.at(-32.41,43.51))
+    # Wharf crane. A hand-operated winch winds the flax hauling rope.
+    u=t.at(-41.32,30.61,0,19)
+    u.b(0,0,.71,2.1,2.36,1.42,ASHLAR,hard=True)
+    u.b(0,0,4.95,.63,.63,9.91,BEAM)
+    u.b(2.26,0,8.43,8.93,.59,.64,WOOD)
+    u.stroke(0,3.71,4.72,8.26,0,.441,.482,WOOD)
+    u.stroke(0,9.88,6.36,8.59,0,.095,.117,BEAM)
+    u.stroke(0,9.88,-1.79,8.58,0,.095,.117,BEAM)
+    u.c(.52,0,2.37,1.12,1.12,1.15,ORE,r=90)
+    u.c(6.03,0,8.41,1.11,1.11,.88,FOOT,r=90)
+    u.b(6.03,0,6.39,.088,.089,4.11,BEAM)
+    u.b(6.03,0,4.33,1.62,.263,.251,ORE)
+    for x in (-1,1):
+        u.b(6.03+x*.61,0,4.49,.189,.237,.546,ORE)
+
+
+def fountain(t):
+    """A basin filled by a three-tier travertine cascade."""
+    t.b(0,0,.41,3.48,3.48,.82,ASHLAR,hard=True)
+    for s in (-1,1):
+        t.b(1.92*s,0,.53,.511,3.76,1.06,IVORY,hard=True)
+        t.b(0,1.92*s,.53,3.76,.511,1.06,IVORY,hard=True)
+        t.b(1.92*s,0,1.1,.63,4.51,.21,ASHLAR)
+        t.b(0,1.92*s,1.1,3.83,.63,.21,ASHLAR)
+    t.b(0,0,.929,3.45,3.45,.081,WATER)
+    t.c(0,0,2,.65,.65,3.7,IVORY)
+    for z,d in ((1.73,2.87),(2.93,1.84)):
+        t.c(0,0,z,d*.629,d*.629,.273,STONE)
+        t.c(0,0,z+.175,d,d,.24,IVORY)
+        t.c(0,0,z+.32,d*.926,d*.926,.126,WATER)
+        for j in range(8):
+            v=t.at(0,0,0,j*45)
+            v.c(d*.512,0,z-.18,.091,.091,1.17,WATER,p=-7)
+            v.e(d*.474,0,z+.351,.214,.172,.184,WATER)
+    t.e(0,0,3.99,.67,.67,.67,ORE)
+
+
+def lemon(t,hard=True):
+    t.b(0,0,1.48,.361,.361,2.96,BEAM,hard=hard)
+    for i in range(5):
+        u=t.at(0,0,0,137*i)
+        h=3.43+.65*sin(i*4.33)
+        u.stroke(0,1.9,1,h,0,.214,.244,WOOD)
+        u.e(.999,0,h+.49,2.679,2.38,2.44,LEAF,p=-9*i)
+        u.e(1.257,0,h+.98,2.14,1.81,1.79,OLIVE,p=6*i)
+        for j in range(4):
+            u.e(1.99,.55*sin(3*j+1),h+.66*cos(j*3.421),.216,.207,.241,'f3b325')
+
+
+def garden(t):
+    """Terraced lemon gardens framing the crossroads and artists' houses."""
+    for side in (-1,1):
+        fountain(t.at(19.82*side,0))
+        for y in (-13.71,13.71):
+            a=t.at(18.94*side,y)
+            a.b(0,0,.263,3.71,4.62,.526,ASHLAR,hard=True)
+            a.b(0,0,.546,3.38,4.27,.079,GRASS)
+            lemon(a.at(0,0,.48),False)
+            for j in range(16):
+                x=1.43 if j%2 else -1.43
+                z=.791+.224*cos(j)
+                a.e(x,(j//2-3.5)*.49,z,.873,.784,.87,LEAF if j%3 else OLIVE)
+                a.e(x+.189,(j//2-3.5)*.49,z+.38,.29,.29,.24,'ed455a')
+        for y in (20.62,28.11):
+            i=t.at(7.68*side,y)
+            potted(i,ROOF,False)
+            cypress(i.at(0,0,.74),7.34 if y<24 else 9.34,False,11)
+            potted(i.at(.83*side,.49))
+        lamppost(t.at(5.39*side,33,0,0 if side==1 else 180),RED,True)
+        lamppost(t.at(15.87*side,-4.09,0,90*side),TEAL)
+        lamppost(t.at(15.87*side,4.09,0,90*side),TEAL)
+    # Artist's quarter, with orchard rows and an easel.
+    villa(t.at(47.43,18.74,0,-90),17.43,11.27,8.49,OCHRE,TEAL,2)
+    loggia(t.at(42.84,18.74,0,-90),4,4.29)
+    villa(t.at(48.72,38.65),12.64,8.13,11.41,MINT,FIR,1)
+    laundry(t.at(51.11,32.94,7.54,90),12.81)
+    vineyard(t.at(57.61,33.43),2)
+    for x in (29.31,32.77,36.41):
+        lemon(t.at(x,41.59))
+    for i in range(4):
+        potted(t.at(47.1+1.42*i,37.63))
+    e=t.at(41.52,33.93,0,-11)
+    e.b(0,0,.454,1.871,.853,.908,WOOD,hard=True)
+    e.b(0,0,1.84,.136,.146,2.24,BEAM)
+    e.b(0,-.18,1.92,2.03,.136,1.71,CREAM)
+    e.b(0,-.27,1.62,1.841,.066,.809,MINT)
+    e.e(.531,-.29,2.37,.36,.06,.36,GOLD)
+    e.b(-.396,-.339,1.885,.53,.073,.65,PEACH)
+    e.b(-.394,-.351,2.213,.619,.082,.131,TILE)
+    e.e(.128,-.339,1.816,.22,.088,.83,FIR)
