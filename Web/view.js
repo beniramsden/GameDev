@@ -10,8 +10,11 @@ import roof from './textures/roof.jpg';
 import grass from './textures/grass.jpg';
 import stucco from './textures/stucco.jpg';
 import timber from './textures/timber.jpg';
+import brickRelief from './textures/brickHeight.jpg';
+import pavingRelief from './textures/pavingHeight.jpg';
+import roofRelief from './textures/roofHeight.jpg';
 
-const maps = {brick,paving,roof,grass,stucco,timber};
+const maps = {brick,paving,roof,grass,stucco,timber,brickRelief,pavingRelief,roofRelief};
 function loadPhotos(uniforms,software) {
   const loader=new T.TextureLoader();
   let remaining=Object.keys(maps).length;
@@ -119,6 +122,8 @@ const viewVertex = `
   attribute vec2 uvTiled;
   #endif
   attribute vec4 surface;
+  attribute vec3 paint;
+  uniform float clock;
   uniform mat4 sunClip;
   varying vec3 normalW, world, base, edge, limit;
   varying vec4 finish;
@@ -134,6 +139,12 @@ const viewVertex = `
     shadePos = (sunClip * vec4(world+normalW*.038,1.)).xyz*.5+.5;
     vec3 face = abs(normal);
     vec3 local = position*extent;
+    if(surface.z>.5){
+      float width = min(.034,min(extent.x,min(extent.y,extent.z))*.117);
+      local -= width*sign(local)*(1.-face);
+      p = instanceMatrix*vec4(local/extent,1.);
+      world = p.xyz;
+    }
     edge = local;
     limit = extent*.5+face;
     vec3 axis = abs(normalW);
@@ -146,7 +157,19 @@ const viewVertex = `
       else if(face.x>face.y) tiled=extent.y>extent.z ? local.yz : local.zy;
       else tiled=extent.x>extent.z ? local.xz : local.zx;
     }
-    base = instanceColor;
+    base = instanceColor*paint;
+    if(surface.y==7. && world.z>1.2){
+      p.x+=.028*sin(world.z*2.+world.x+clock*1.16);
+      p.y+=.016*sin(world.z*4.+world.y+clock*1.8);
+    }
+    if(surface.y==10.){
+      p.x+=.012*sin(world.z*2.+world.x+clock*1.16);
+      p.y+=.023*sin(world.z*4.+world.y+clock*1.8);
+    }
+    if(surface.y==9.){
+      p.z+=.006*sin(clock*2.+instanceMatrix[3].x*3.)*smoothstep(.65,1.21,local.z);
+    }
+
     #else
     vec4 p = vec4(position,1.);
     base = bakedColor;
@@ -499,6 +522,18 @@ function lanternBlooms(rows,uniforms) {
 // enamel and player colours must remain distinguishable in shaded areas.
 function finishFor(kind, color, glow, w, d, h) {
   let material=0, strength=.0;
+  if(kind.startsWith('m:')){
+    const name=kind.slice(2).toLowerCase();
+    if(name.startsWith('human'))return [glow,9,0,0];
+    if(name.startsWith('cloth'))return [glow,10,0,0];
+    if(name.startsWith('leaf'))return [glow,7,0,1.33];
+    if(name.startsWith('plaster')||name.startsWith('stucco'))return [glow,6,0,2.7];
+    if(name.startsWith('stone'))return [glow,1,0,.36];
+    if(name.startsWith('brick'))return [glow,1,0,.9];
+    if(name.startsWith('roof'))return [glow,5,0,.86];
+    if(name.startsWith('metal'))return [glow,4,0,.45];
+    if(name.startsWith('timber'))return [glow,2,0,.86];
+  }
   const id = color.replace('#','').toLowerCase();
   if(['564842','a68c74','c1a887','e8d5b1','38415a','5c6980','8492a7'].includes(id)) {
     material=1; strength=Math.max(w,d,h)>1.95 ? .84:.46;
@@ -517,20 +552,62 @@ function finishFor(kind, color, glow, w, d, h) {
   } else if(id==='4fadaa'){
     material=8; strength=1.;
   }
-  return [glow,material,kind==='box' && Math.min(w,d,h)>.08 ? 1:0,strength];
+  return [glow,material,kind==='box' && Math.min(w,d,h)>.047 ? 1:0,strength];
 }
-function geometryFor(shape) {
-  if(shape==='box') return new T.BoxGeometry();
-  let base;
-  if(shape==='cyl') base = new T.CylinderGeometry(.5,.5,1,12);
-  else if(shape==='cone') base = new T.ConeGeometry(.5,1,10);
-  else return new T.SphereGeometry(.5,10,7).rotateX(Math.PI/2);
-  const flat=base.rotateX(Math.PI/2).toNonIndexed();
-  flat.computeVertexNormals();
-  return flat;
+// Twenty-four shared corner vertices. Each edge has a narrow, smoothly
+// shaded chamfer. Actual inset is in metres so long beams stay straight.
+function chamferedCube() {
+  const geo=new T.BoxGeometry();
+  const coord=geo.getAttribute('position'),norm=geo.getAttribute('normal');
+  const index=[...geo.index.array];
+  const groups=new Map(), verts=[];
+  for(let i=0;i<24;i++){
+    const p=new T.Vector3().fromBufferAttribute(coord,i);
+    const n=new T.Vector3().fromBufferAttribute(norm,i);
+    const key=(p.x>0?1:0)+(p.y>0?2:0)+(p.z>0?4:0);
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key)[n.x?0:n.y?1:2]=i;
+    verts.push(p.multiplyScalar(.87).addScaledVector(n,.065));
+  }
+  function tri(i,j,k) {
+    const a=verts[j].clone().sub(verts[i]),b=verts[k].clone().sub(verts[i]);
+    if(a.cross(b).dot(verts[i])>0) index.push(i,j,k);
+    else index.push(k,j,i);
+  }
+  for(const [key,corner] of groups){
+    tri(...corner);
+    for(let axis=0;axis<3;axis++){
+      if(key&(1<<axis))continue;
+      const end=groups.get(key|(1<<axis));
+      const a=(axis+1)%3,b=(axis+2)%3;
+      tri(corner[a],corner[b],end[b]);
+      tri(corner[a],end[b],end[a]);
+    }
+  }
+  geo.clearGroups();
+  geo.setIndex(index);
+  return geo;
 }
-function batch(rows,shape,material,dynamic) {
-  const geo = geometryFor(shape);
+
+function geometryFor(shape,source) {
+  if(source) {
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(source.p,3));
+    geo.setAttribute('normal',new T.Float32BufferAttribute(source.n,3));
+    geo.setIndex(source.i);
+    if(source.c?.length) geo.setAttribute('paint',new T.Uint8BufferAttribute(source.c,3,true));
+    return geo;
+  }
+  if(shape==='box') return chamferedCube();
+  if(shape==='cyl')return new T.CylinderGeometry(.5,.5,1,16).rotateX(Math.PI/2);
+  if(shape==='cone')return new T.ConeGeometry(.5,1,16).rotateX(Math.PI/2);
+  return new T.SphereGeometry(.5,10,7).rotateX(Math.PI/2);
+}
+function batch(rows,shape,material,dynamic,source) {
+  const geo = geometryFor(shape,source);
+  if(!geo.getAttribute('paint')){
+    geo.setAttribute('paint',new T.Uint8BufferAttribute(new Uint8Array(geo.attributes.position.count*3).fill(255),3,true));
+  }
   const count = rows.length;
   const mesh = new T.InstancedMesh(geo,material,count);
   mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(count*3),3);
@@ -596,9 +673,15 @@ function staticGeometry(rows,shape,material) {
     rotation.setFromEuler(euler.set(roll*radians,pitch*radians,yaw*radians,'ZYX'));
     for(let j=0;j<count;j++,index++) {
       point.fromBufferAttribute(source.attributes.position,j).multiply(size);
-      const {x:lx,y:ly,z:lz}=point;
       direction.fromBufferAttribute(source.attributes.normal,j);
       const {x:nx,y:ny,z:nz}=direction;
+      if(shape==='box' && Math.min(w,d,h)>.047) {
+        const inset=Math.min(.034,Math.min(w,d,h)*.117);
+        point.x-=inset*Math.sign(point.x)*(1-Math.abs(nx));
+        point.y-=inset*Math.sign(point.y)*(1-Math.abs(ny));
+        point.z-=inset*Math.sign(point.z)*(1-Math.abs(nz));
+      }
+      const {x:lx,y:ly,z:lz}=point;
       direction.divide(size).normalize().applyQuaternion(rotation);
       point.applyQuaternion(rotation);
       const a=point.x+x,c=point.y+y,e=point.z+z;
@@ -809,7 +892,7 @@ function foliage(rows,uniforms,small) {
   }));
 }
 
-export function createView(canvas,world) {
+export function createView(canvas,world,meshes={}) {
   const renderer = new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
   const gl=renderer.getContext(), debug=gl.getExtension('WEBGL_debug_renderer_info');
   const software=debug && /swiftshader|llvmpipe|software/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
@@ -831,7 +914,7 @@ export function createView(canvas,world) {
     if(kind==='light') continue;
     if(!tag && Math.max(Math.abs(x),Math.abs(y))>94 && !(Math.abs(x)<30&&y>=110&&y<=145)) continue;
     let group;
-    if(!tag) group='s'+Math.round(x/36)+','+Math.round(y/36);
+    if(!tag) group=kind.startsWith('m:') ? 'custom' : 's'+Math.round(x/36)+','+Math.round(y/36);
     else if(tag[0]==='p') group='player';
     else if(tag==='car') group=tag;
     else {
@@ -848,7 +931,9 @@ export function createView(canvas,world) {
   const moving={player:[],car:[],devices:[]};
   for(const {group,kind,rows} of bins.values()){
     const animated = !!moving[group];
-    const result = software && !animated ? staticGeometry(rows,kind,material) : batch(rows,kind,material,animated);
+    const source = meshes[kind];
+    if(kind.startsWith('m:') && !source) continue;
+    const result = software && !animated && !source ? staticGeometry(rows,kind,material) : batch(rows,kind,material,animated,source);
     if(animated) {
       moving[group].push(result.update);
       scene.add(result.mesh);

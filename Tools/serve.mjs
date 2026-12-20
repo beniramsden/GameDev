@@ -3,10 +3,11 @@
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { isUtf8 } from 'node:buffer';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 
-const filename = process.argv[2] || new URL('../Frostwake.html', import.meta.url);
+const sibling = new URL('./Frostwake.html', import.meta.url);
+const filename = process.argv[2] || (existsSync(sibling) ? sibling : new URL('../Frostwake.html', import.meta.url));
 let page;
 try { page = readFileSync(filename); }
 catch {
@@ -125,8 +126,16 @@ server.on('upgrade', (request, socket, head) => {
         sendFrame(socket, 'ready');
         sendFrame(room.host, 'ready');
     }
-    // Detect half-open sockets even while the host is waiting for a partner.
-    const timer = setInterval(() => sendFrame(socket, '', 9), 20000);
+    // Sending a ping itself resets socket.setTimeout. Require traffic in
+    // the reverse direction as well, or a dead tab can occupy a seat forever.
+    // Browsers answer control pings even if the game loop is throttled.
+    let responsive = true;
+    socket.on('data', () => { responsive = true; });
+    const timer = setInterval(() => {
+        if (!responsive) return socket.destroy();
+        responsive = false;
+        sendFrame(socket, '', 9);
+    }, 12000);
     socket.on('close', () => {
         clearInterval(timer);
         if (host) {

@@ -42,7 +42,9 @@ When automating a Shipping build, set `CI=1` to skip the final key press.
 3. The other person presses **J**, enters the host's reachable **IPv4 address** and presses **Enter**. Use the VPN address when connected through a VPN. For a local network, use the host's LAN address. The UE build has no room-code service or matchmaking.
 4. Move with **WASD** and the mouse. Use **E** or left click for the main action, **Q** for the other action, and **M** for the map. **Esc** returns to the title. On the title it quits the game.
 
-Share the address only with your friend. Whoever reaches the open second seat can join. The host's process holds the live rescue. Leaving as host ends that session.
+Share the address only with your friend. Whoever reaches the open second seat can join. Leaving as host ends the live session.
+
+The host saves each completed site and each secured car locally. Press **R** on the title screen to host again from that checkpoint. Your friend rejoins with **J**. You start at the market entrance with completed mechanisms and the same puzzle variants. Unfinished puzzles restart, including active timers and held items. There is one local checkpoint. Starting a fresh expedition with **H** replaces it when the first site is restored.
 
 ## 4. Verify a package
 

@@ -21,7 +21,7 @@ export function connect({mode = 'online', code = '', onStatus, onMessage}) {
     if (host) code = randomID(6);
 
     let state, stopped = false, playing = false, lastHeard = 0;
-    let retryUntil = 0, retryTimer, connectionTimer, heartbeat;
+    let retryUntil = 0, retryTimer, connectionTimer, heartbeat, startupRetries = 0;
     let transport = null;
     function status(next, message) {
         if (stopped || state === next) return;
@@ -53,9 +53,16 @@ export function connect({mode = 'online', code = '', onStatus, onMessage}) {
         close();
         onStatus('error', message);
     }
-    function retry(message) {
+    function retry(message, transient = false) {
         if (stopped) return;
-        if (!playing && state !== 'waiting' && !retryUntil) return fail(message);
+        if (!playing && state !== 'waiting' && !retryUntil) {
+            // A temporary loss of the public broker during setup can be
+            // shorter than one retry. A bad invite, by contrast, is final.
+            if (!transient || startupRetries >= 2) return fail(message);
+            release();
+            retryTimer = setTimeout(start, 1000 * ++startupRetries);
+            return;
+        }
         if (!retryUntil) retryUntil = Date.now() + 45000;
         if (Date.now() >= retryUntil) return fail(message);
         release();
@@ -146,7 +153,9 @@ function localTabs({code, host, waiting, connected, lost, receive, fail}) {
     const id = host ? 'host' : randomID(12);
     let partner = host ? null : 'host';
     const post = (to, packet) => channel.postMessage([id, to, packet]);
-    channel.onmessage = ({data: [from, to, packet]}) => {
+    channel.onmessage = ({data}) => {
+        if (!Array.isArray(data) || data.length !== 3) return;
+        const [from, to, packet] = data;
         if (to !== id) return;
         if (host && packet === 'join') {
             if (partner && from !== partner) return post(from, 'full');
@@ -168,7 +177,7 @@ function localTabs({code, host, waiting, connected, lost, receive, fail}) {
     };
 }
 
-function lanRelay({host, code, waiting, connected, lost, receive, fail, retry}) {
+function lanRelay({host, code, waiting, connected, lost, receive, retry}) {
     const url = new URL('/frostwake/' + code + (host ? '/host' : '/join'), location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(url);
@@ -178,7 +187,9 @@ function lanRelay({host, code, waiting, connected, lost, receive, fail, retry}) 
             case 'waiting': waiting(); break;
             case 'ready': connected(); break;
             case 'lost': lost(); break;
-            case 'full': fail(full); break;
+            // On a reconnect, the original half-open socket may still
+            // occupy our seat until the relay's next ping expires.
+            case 'full': retry(full); break;
             case 'missing': retry(missing); break;
             default: receive(data);
         }
@@ -224,7 +235,7 @@ function internet({host, code, waiting, connected, lost, receive, retry, fail}) 
         });
         connection.on('data', packet => {
             if (partner !== connection) return;
-            if (!host && packet === 'full') fail(full);
+            if (!host && packet === 'full') retry(full);
             else if (!host && packet === 'ready') connected();
             else receive(packet);
         });
@@ -245,7 +256,7 @@ function internet({host, code, waiting, connected, lost, receive, retry, fail}) 
     // Losing the signalling service does not necessarily end the data channel.
     peer.on('disconnected', () => {
         if (stopped) return;
-        if (!partner) return retry(unreachable);
+        if (!partner) return retry(unreachable, true);
         clearTimeout(reconnectTimer);
         reconnectTimer = setTimeout(() => {
             if (!stopped && !peer.destroyed && peer.disconnected) peer.reconnect();
@@ -255,7 +266,8 @@ function internet({host, code, waiting, connected, lost, receive, retry, fail}) 
         if (stopped || partner) return;
         if (error.type === 'unavailable-id') retry('Code already in use. Please try again.');
         else if (error.type === 'peer-unavailable') retry(missing);
-        else if (error.type !== 'webrtc' || !host) retry(unreachable);
+        else if (error.type === 'browser-incompatible') fail('WebRTC unavailable. Try LAN / VPN.');
+        else if (error.type !== 'webrtc' || !host) retry(unreachable, true);
     });
     return {
         send(packet) {

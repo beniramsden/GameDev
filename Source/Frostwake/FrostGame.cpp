@@ -1,10 +1,10 @@
 #include "FrostGame.h"
 #include "FrostLayout.h"
-#include "FrostCampaign.h"
+#include "FrostCheckpoint.h"
 #include "EngineUtils.h"
 #include "Engine/Font.h"
 #include "Kismet/KismetSystemLibrary.h"
-#include "Misc/FileHelper.h"
+#include "Misc/Crc.h"
 #include "FrostWorld.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
@@ -15,12 +15,56 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
+#include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundWaveProcedural.h"
 
 namespace
 {
+    // The slot belongs to the listen host. Check exact size and CRC before
+    // restoring validated results into a fresh campaign with the same seed.
+    const TCHAR* const WatchSlot = TEXT("FrostwakeVespera");
+    struct FWatchRecord
+    {
+        int32 Format;
+        int32 Seed;
+        int32 State[Frost::Size];
+        uint32 Checksum;
+    };
+    static_assert(sizeof(FWatchRecord) == (Frost::Size+3)*sizeof(int32), "Unexpected save layout");
+
+    uint32 WatchChecksum(const FWatchRecord& Data)
+    {
+        return FCrc::MemCrc32(&Data, int32(sizeof(FWatchRecord)-sizeof(uint32)));
+    }
+
+    bool ReadWatch(int32* Data, int32& Seed)
+    {
+        TArray<uint8> Bytes;
+        if (!UGameplayStatics::LoadDataFromSlot(Bytes,WatchSlot,0) ||
+            Bytes.Num()!=int32(sizeof(FWatchRecord))) return false;
+        FWatchRecord Record;
+        FMemory::Memcpy(&Record,Bytes.GetData(),sizeof(Record));
+        if (Record.Format!=Frost::Checkpoint::Format || Record.Checksum!=WatchChecksum(Record) ||
+            !Frost::Checkpoint::copyFinished(Data,Record.State,Record.Seed)) return false;
+        Seed=Record.Seed;
+        return true;
+    }
+
+    bool WriteWatch(const int32* Data, int32 Seed)
+    {
+        FWatchRecord Record{};
+        Record.Format=Frost::Checkpoint::Format;
+        Record.Seed=Seed;
+        if (!Frost::Checkpoint::copyFinished(Record.State,Data,Seed)) return false;
+        Record.Checksum=WatchChecksum(Record);
+        TArray<uint8> Bytes;
+        Bytes.Append(reinterpret_cast<const uint8*>(&Record),int32(sizeof(Record)));
+        return UGameplayStatics::SaveDataToSlot(Bytes,WatchSlot,0);
+    }
+
     void Positions(UWorld* World, float* XY)
     {
         for (TActorIterator<AFrostWarden> It(World); It; ++It)
@@ -48,10 +92,30 @@ AFrostMode::AFrostMode()
     bStartPlayersAsSpectators = false;
 }
 
+void AFrostMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+    Super::InitGame(MapName, Options, ErrorMessage);
+    bResumeWatch = UGameplayStatics::HasOption(Options,TEXT("ResumeWatch"));
+    // Entry is an empty engine map. Login asks the world for a PlayerStart
+    // before HandleStartingNewPlayer assigns the two deterministic seats.
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    for (int32 Seat = 0; Seat < 2; ++Seat)
+    {
+        GetWorld()->SpawnActor<APlayerStart>(APlayerStart::StaticClass(),
+            StartPoint(Seat), FRotator::ZeroRotator, Params);
+    }
+}
+
+int32 AFrostMode::ActiveSeats() const
+{
+    return int32(Wardens[0].IsValid()) + int32(Wardens[1].IsValid());
+}
+
 void AFrostMode::PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
 {
     Super::PreLogin(Options, Address, UniqueId, ErrorMessage);
-    if (Wardens[0].IsValid() && Wardens[1].IsValid())
+    if (ErrorMessage.IsEmpty() && ActiveSeats() == 2)
         ErrorMessage = TEXT("Both wardens are already on duty.");
 }
 
@@ -64,14 +128,19 @@ void AFrostMode::HandleStartingNewPlayer_Implementation(APlayerController* NewPl
     FActorSpawnParameters Params;
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
     AFrostWarden* W = GetWorld()->SpawnActor<AFrostWarden>(AFrostWarden::StaticClass(), StartPoint(Seat), FRotator::ZeroRotator, Params);
-    if (!W) { Wardens[Seat].Reset(); return; }
+    if (!W)
+    {
+        Wardens[Seat].Reset();
+        NewPlayer->ClientReturnToMainMenuWithTextReason(FText::FromString(TEXT("Unable to spawn a warden.")));
+        return;
+    }
     W->Slot = Seat;
     W->ShowCoat();
     NewPlayer->Possess(W);
     NewPlayer->SetControlRotation(FRotator::ZeroRotator);
     if (AFrostState* GS = GetWorld()->GetGameState<AFrostState>())
     {
-        ++GS->Online;
+        GS->Online = ActiveSeats();
         GS->ForceNetUpdate();
     }
 }
@@ -80,12 +149,14 @@ void AFrostMode::Logout(AController* Exiting)
 {
     for (int32 i=0; i<2; i++)
     {
-        if (Wardens[i].Get() != Exiting) continue;
+        // A controller may already be pending destruction during Logout.
+        if (!Exiting || Wardens[i].Get(true) != Exiting) continue;
         Wardens[i].Reset();
         if (AFrostState* GS = GetWorld()->GetGameState<AFrostState>())
         {
-            GS->Online = FMath::Max(GS->Online-1,0);
-            Frost::Campaign::disconnect(GS->Gears.GetData(),i);
+            GS->Online = ActiveSeats();
+            if (GS->Gears.Num() == Frost::Size)
+                Frost::Campaign::disconnect(GS->Gears.GetData(),i);
             GS->ForceNetUpdate();
         }
     }
@@ -107,9 +178,34 @@ void AFrostState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 void AFrostState::BeginPlay()
 {
     Super::BeginPlay();
-    if (HasAuthority()) Frost::Campaign::start(Gears.GetData(),FMath::RandRange(1,1000000));
+    if (HasAuthority())
+    {
+        const AFrostMode* Mode=GetWorld()->GetAuthGameMode<AFrostMode>();
+        const bool bResume=GetNetMode()==NM_ListenServer && Mode && Mode->bResumeWatch;
+        if (bResume && ReadWatch(Gears.GetData(),WatchSeed))
+        {
+            LastMask=Gears[0];
+            LastCars=Gears[6];
+        }
+        else
+        {
+            bSaveFailed=bResume;
+            WatchSeed=FMath::RandRange(1,1000000);
+            Frost::Campaign::start(Gears.GetData(),WatchSeed);
+        }
+        ForceNetUpdate();
+    }
     Fortress = GetWorld()->SpawnActor<AFrostWorld>();
     if (Fortress && Gears.Num()==Frost::Size) Fortress->ApplyState(Gears.GetData());
+}
+void AFrostState::CheckpointIfChanged()
+{
+    if (!HasAuthority() || GetNetMode()!=NM_ListenServer || Gears.Num()!=Frost::Size ||
+        !Gears[0] || (LastMask==Gears[0] && LastCars==Gears[6])) return;
+    // At most one small write per restored system or safely secured car.
+    LastMask=Gears[0];
+    LastCars=Gears[6];
+    bSaveFailed=!WriteWatch(Gears.GetData(),WatchSeed);
 }
 void AFrostState::Tick(float DeltaSeconds)
 {
@@ -124,6 +220,7 @@ void AFrostState::Tick(float DeltaSeconds)
         if (HasAuthority() && (Online==2 || (Gears[0]&Frost::Rescue))) Frost::Campaign::advance(Gears.GetData(), XY);
         Clock -= .1f;
     } while (Clock >= .1f);
+    CheckpointIfChanged();
     if (Fortress) Fortress->ApplyState(Gears.GetData());
 }
 
@@ -202,7 +299,7 @@ int32 AFrostWarden::Aim() const
     {
         const FVector D = FVector(P.Y,P.X,P.Z)*100 - GetActorLocation();
         const double Range = D.Size2D();
-        const double Cos = FVector::DotProduct(D.GetSafeNormal2D(),LookAt);
+        const double Cos = Range<29. ? 1. : FVector::DotProduct(D.GetSafeNormal2D(),LookAt);
         const double Score = Range + (1.-Cos)*350;
         if (Range<=255 && Cos>.66 && Score<Best) { Best=Score; Chosen=P.Id; }
     }
@@ -225,6 +322,7 @@ void AFrostWarden::Operate_Implementation(int32 Id, int32 Direction)
         float XY[4] = {};
         Positions(GetWorld(),XY);
         const char* Result = Frost::Campaign::operate(GS->Gears.GetData(),Slot,Id,Direction,XY);
+        GS->CheckpointIfChanged();
         GS->ForceNetUpdate();
         Notice(UTF8_TO_TCHAR(Result));
         return;
@@ -275,7 +373,7 @@ void AFrostWarden::Tick(float DeltaSeconds)
     }
     if (!IsLocallyControlled()) return;
     NoteTime -= DeltaSeconds;
-    Cadence += DeltaSeconds*GetVelocity().Size2D()*.017f;
+    Cadence += DeltaSeconds*float(GetVelocity().Size2D())*.017f;
     Stride = FMath::FInterpTo(Stride, FMath::Min(1.f,float(GetVelocity().Size2D()/600)),DeltaSeconds,10.f);
     Eyes->SetRelativeLocation(FVector(0,0,71+Stride*1.4f*FMath::Sin(Cadence*2)));
     AFrostState* GS = GetWorld()->GetGameState<AFrostState>();
@@ -330,13 +428,31 @@ void AFrostHUD::Lobby(APlayerController* PC,float W,float H)
     Label(TEXT("Twenty-six names. Twenty-seven voices."),X,Y-22*S,1.27f*S,Paper,true);
     if (!bJoining)
     {
-        Label(TEXT("[ H ]    Host an expedition"),X,Y+53*S,1.45f*S,Amber,true);
-        Label(TEXT("[ J ]    Join by IPv4 address"),X,Y+99*S,1.45f*S,Paper,true);
-        Label(TEXT("Two wardens   /   UDP 7777   /   [ Esc ] Quit"),X,Y+177*S,S,Jade,true);
+        if (!bCheckedSave)
+        {
+            bCheckedSave=true;
+            int32 Progress[Frost::Size], Seed=0;
+            if (UGameplayStatics::DoesSaveGameExist(WatchSlot,0))
+                SavedCount=ReadWatch(Progress,Seed) ? Frost::Campaign::count(Progress[0]) : -1;
+        }
+        Label(TEXT("[ H ]    Host a new expedition"),X,Y+26*S,1.36f*S,Amber,true);
+        Label(TEXT("[ J ]    Join by IPv4 address"),X,Y+68*S,1.36f*S,Paper,true);
+        if (SavedCount>0)
+        {
+            Label(FString::Printf(TEXT("[ R ]    Resume as host   /   %d of 12"),SavedCount),X,Y+110*S,1.36f*S,Jade,true);
+            Label(TEXT("A new expedition replaces this save after its first repair."),X,Y+152*S,.91f*S,Paper,true);
+        }
+        else if (SavedCount<0)
+            Label(TEXT("Checkpoint unreadable. Start a new expedition."),X,Y+123*S,S,Amber,true);
+        else
+            Label(TEXT("The host saves each repair automatically."),X,Y+123*S,S,Paper,true);
+        Label(TEXT("Two wardens   /   UDP 7777   /   [ Esc ] Quit"),X,Y+194*S,S,Jade,true);
         if (PC->WasInputKeyJustPressed(EKeys::H))
             UGameplayStatics::OpenLevel(this,FName(TEXT("/Engine/Maps/Entry")),true,TEXT("listen"));
-        if (PC->WasInputKeyJustPressed(EKeys::J)) bJoining=true;
-        if (PC->WasInputKeyJustPressed(EKeys::Escape))
+        else if (SavedCount>0 && PC->WasInputKeyJustPressed(EKeys::R))
+            UGameplayStatics::OpenLevel(this,FName(TEXT("/Engine/Maps/Entry")),true,TEXT("listen?ResumeWatch"));
+        else if (PC->WasInputKeyJustPressed(EKeys::J)) bJoining=true;
+        else if (PC->WasInputKeyJustPressed(EKeys::Escape))
             UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
         return;
     }
@@ -392,7 +508,7 @@ void AFrostHUD::Chart(const AFrostWarden* Me,const AFrostState* GS,float W,float
     {
         const FVector Pos=It->GetActorLocation();
         const float A=X+float(Pos.Y)*.0955f*S, B=Y-float(Pos.X)*.051f*S;
-        const float Rad=It->GetActorRotation().Yaw*PI/180.f;
+        const float Rad=float(It->GetActorRotation().Yaw)*PI/180.f;
         DrawRect(Tint(It->Slot),A-6*S,B-6*S,12*S,12*S);
         DrawLine(A,B,A+FMath::Sin(Rad)*20*S,B-FMath::Cos(Rad)*20*S,Paper,2*S);
     }
@@ -409,7 +525,7 @@ void AFrostHUD::DrawHUD()
     Super::DrawHUD();
     APlayerController* PC=GetOwningPlayerController();
     if (!Canvas || !PC) return;
-    const float W=Canvas->SizeX,H=Canvas->SizeY,S=FMath::Min(W/1280,H/720);
+    const float W=float(Canvas->SizeX),H=float(Canvas->SizeY),S=FMath::Min(W/1280,H/720);
     if (GetNetMode()==NM_Standalone) { Lobby(PC,W,H); return; }
     AFrostWarden* Me=Cast<AFrostWarden>(PC->GetPawn());
     AFrostState* GS=GetWorld()->GetGameState<AFrostState>();
@@ -425,6 +541,8 @@ void AFrostHUD::DrawHUD()
     DrawRect(Ink,20*S,20*S,349*S,74*S);
     Label(FString::Printf(TEXT("%s    /    %d of 12    /    M   Map"),*CoatName(Me->Slot),Frost::Campaign::count(G[0])),35*S,30*S,1.19f*S,Tint(Me->Slot));
     Label(GS->Online==2?TEXT("WASD   Move     E / Q   Operate     Esc   Leave"):TEXT("Waiting for a partner   /   UDP 7777"),35*S,64*S,.89f*S,Paper);
+    if (GS->bSaveFailed)
+        Label(TEXT("Checkpoint unavailable. Check disk access."),35*S,107*S,S,Amber);
     static const TCHAR* Points[]={TEXT("N"),TEXT("NE"),TEXT("E"),TEXT("SE"),TEXT("S"),TEXT("SW"),TEXT("W"),TEXT("NW")};
     Label(Points[(FMath::RoundToInt(PC->GetControlRotation().Yaw/45.)+8)&7],W*.5f,28*S,1.39f*S,Paper,true);
     const int32 Id=Me->Aim();

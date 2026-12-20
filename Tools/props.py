@@ -129,8 +129,8 @@ def face(f, i, skin, hair, coat, accent, simple):
     shadow=hair if hair!='#e2cfbe' else '#6a5041'
     f.ball(-.016,0,1.648,.265,.238,.284,hair)
     f.ball(.032,0,1.64,.225,.216,.271,skin)
-    f.ball(.066,0,1.566,.143,.161,.143,skin)
-    f.ball(.095,0,1.528,.085,.117,.066,skin)
+    f.ball(.062,0,1.573,.165,.179,.171,skin)
+    f.ball(.088,0,1.527,.093,.109,.064,skin)
     f.ball(.145,0,1.612,.031,.031,.074,skin,pitch=-16)
     f.ball(.156,0,1.587,.041,.033,.029,skin,pitch=-9)
     f.ball(.142,0,1.547,.013,.057,.012,'#853d37',roll=(i%3-1)*5)
@@ -139,7 +139,7 @@ def face(f, i, skin, hair, coat, accent, simple):
     for sign in (-1,1):
         f.ball(.005,sign*.105,1.614,.048,.035,.074,skin,roll=-sign*6)
         f.ball(.024,sign*.117,1.581,.025,.022,.03,BRASS)
-        f.ball(.103,sign*.057,1.591,.058,.071,.063,skin)
+        f.ball(.086,sign*.052,1.588,.076,.078,.08,skin)
         # Eyes look slightly inward so an interlocutor reads the gaze.
         y=sign*.046
         f.ball(.136,y,1.633,.024,.044,.024,'#fff0db',yaw=sign*12)
@@ -151,13 +151,15 @@ def face(f, i, skin, hair, coat, accent, simple):
             f.ball(.158,y-.006*sign,1.638,.006,.006,.007,'#fff7e6',glow=.226)
             f.ball(.143,y,1.645,.012,.047,.006,shadow,yaw=sign*14,roll=sign*5)
             f.ball(.145,sign*.017,1.583,.022,.023,.017,skin)
-            f.ball(.141,sign*.026,1.549,.011,.016,.007,'#713931',roll=sign*8)
+            # Lateral corner of the mouth.
+            f.ball(.138,sign*.024,1.549,.009,.014,.006,'#713931',roll=sign*8)
         # A centre part swept around the ear into either curls or a braided bun.
-        f.ball(.023,sign*.076,1.726,.231,.104,.114,hair,pitch=-18,roll=sign*14)
+        f.ball(.047,sign*.070,1.717,.197,.108,.091,hair,pitch=-21,roll=sign*13)
+        f.ball(-.007,sign*.044,1.741,.244,.134,.113,hair,pitch=4,roll=-sign*11)
         f.ball(.019,sign*.094,1.674,.121,.054,.121,hair,pitch=24)
         f.ball(-.057,sign*.079,1.618,.153,.097,.175,hair,pitch=13)
         if beard:
-            f.ball(.096,sign*.057,1.529,.092,.057,.147,hair,pitch=-34*1.0)
+            f.ball(.096,sign*.057,1.529,.092,.057,.147,hair,pitch=-34)
             f.ball(.143,sign*.024,1.557,.036,.063,.027,hair,roll=-sign*17)
         if i in (1,5,8,11,14,17):
             f.ball(-.102,sign*.081,1.669,.102,.077,.177,hair,pitch=23)
@@ -168,6 +170,10 @@ def face(f, i, skin, hair, coat, accent, simple):
     if beard:
         f.ball(.1,0,1.499,.119,.157,.112,hair)
     if i in (1,5,8,11,14,17):
+        for k in range(9):
+            theta=radians((k-4)*15)
+            f.ball(.122*cos(theta),.133*sin(theta),1.744-.041*abs(sin(theta)),
+                   .031,.031,.028,accent if k%2 else LINEN)
         f.ball(-.097,0,1.739,.227,.24,.106,accent,pitch=-19)
         f.ball(-.137,0,1.738,.165,.201,.124,coat)
         f.ball(.052,-.094,1.721,.063,.059,.055,accent)
@@ -282,7 +288,7 @@ def person(f, i, coat, accent, skin, hair):
     f.cyl(0,0,1.103,.366,.395,.017,accent)
     f.box(.182,0,1.068,.039,.096,.062,BRASS)
     f.box(.204,0,1.068,.024,.051,.036,leather)
-    f.cyl(0,0,1.471,.152,.162,.163,skin)
+    f.cyl(0,0,1.471,.122,.139,.163,skin)
     f.ball(-.015,0,1.44,.286,.381,.122,LINEN)
     f.ball(.117,0,1.391,.136,.177,.154,LINEN,pitch=-45)
     f.ball(.176,0,1.293,.037,.193,.344,accent)

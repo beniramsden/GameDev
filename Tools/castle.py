@@ -5,6 +5,7 @@ local Y goes into the building. North is positive world Y.
 """
 from math import cos, sin, radians, degrees, atan2, hypot, pi
 from random import Random
+import architecture as art
 
 FOOT, STONE, ASHLAR, IVORY = '564842', 'a68c74', 'c1a887', 'e8d5b1'
 ROOF, TILE, SLIT = 'ba5535', '99402b', '342d32'
@@ -259,11 +260,7 @@ def market(t,col,cargo=0):
         t.b(0,s*.98,1.773+.27*s,5.31,.21,.17,BEAM)
         t.b(s*2.47,-.987,1.76,.29,.25,3.53,BEAM)
     t.b(0,1,2.51,5.12,.18,2.68,WOOD)
-    for i in range(-4,5):
-        col2=col if i%2==0 else IVORY
-        t.b(i*.668,0,3.69,.665,3.38,.16,col2,r=13)
-        t.b(i*.668,-1.6,3.093,.665,.135,.45,col2)
-        t.b(i*.668,-1.561,2.879,.46,.14,.45,col2,p=45)
+    art.canopy(t.at(0,0,3.25),6.03,3.38,.989,9,col)
     lamp(t.at(-2.01,-.58),1.26,lights=True,big=.79)
     for i in range(3):
         a = t.at(i*1.17-.75,-.11,1.24)
@@ -442,25 +439,13 @@ def rose(t,r):
 
 
 
-def arch(t,w,spring,crown,depth,strip,col=IVORY,posts=True):
-    """Semicircular Roman arch formed by voussoirs."""
-    sections = 14 if w>7 else 8
-    for side in (-1,1):
-        if posts and spring>0:
+def arch(t,w,spring,crown,depth,strip,col=IVORY,posts=True,filled=False):
+    """Stone mouldings and full curved soffits above the window or arcade."""
+    if posts and spring>0:
+        for side in (-1,1):
             t.b(side*w*.5,0,spring*.5,strip,depth,spring,col)
             t.b(side*w*.5,0,spring,strip*1.42,depth*1.19,strip*.67,col)
-    last=(-w*.5,spring)
-    for i in range(1,sections+1):
-        a = pi*i/sections
-        pt = (-w*.5*cos(a),spring+(crown-spring)*sin(a))
-        dx,dz=pt[0]-last[0],pt[1]-last[1]
-        length=hypot(dx,dz)
-        # Each joint is bevelled by extending the ends a fraction of the
-        # stone depth. This closes hairline openings seen from beneath.
-        t.b((pt[0]+last[0])*.5,0,(pt[1]+last[1])*.5,
-            length+strip*2.1/sections,depth,strip,col,p=-degrees(atan2(dz,dx)))
-        last=pt
-    t.b(0,0,crown,strip*1.3,depth*1.27,strip*1.41,ASHLAR)
+    art.arcade(t,w,spring,crown,depth,strip,col,filled)
 
 
 def lancet(t,w,h,lit=True,ornate=False):
@@ -479,60 +464,15 @@ def lancet(t,w,h,lit=True,ornate=False):
 
 
 def column(t,h,w=.71,hard=True):
-    t.b(0,0,.38,w*1.32,w*1.32,.76,ASHLAR)
-    t.b(0,0,.81,w*1.54,w*1.54,.22,IVORY)
-    t.c(0,0,h*.51,w,w,h*.91,IVORY)
-    if hard:
-        t.b(0,0,.97,w*.91,w*.91,1.94,ASHLAR,hard=True)
-    t.c(0,0,h-.36,w*1.24,w*1.24,.23,ASHLAR)
-    t.c(0,0,h-.18,w*1.52,w*1.52,.27,IVORY)
-    t.b(0,0,h,w*1.77,w*1.77,.21,MARBLE)
+    art.column(t,h,w,hard)
 
 
 def dome(t,d,lantern=True,roof=ROOF):
-    """Ribbed terracotta cupola and a marble lantern above a round drum."""
-    t.c(0,0,0,d*1.17,d*1.17,.071*d,IVORY)
-    t.c(0,0,.128*d,d*1.02,d*1.02,.216*d,CREAM)
-    t.c(0,0,.239*d,d*1.072,d*1.072,.034*d,ASHLAR)
-    t.e(0,0,.217*d,d,d,d*1.117,roof)
-    for i in range(12):
-        u=t.at(0,0,0,i*30)
-        u.b(0,-.51*d,.133*d,.097*d,.021*d,.135*d,SLIT)
-        u.c(0,-.51*d,.2*d,.097*d,.097*d,.021*d,SLIT,r=90)
-        u.b(0,-.521*d,.14*d,.017*d,.027*d,.167*d,ORE)
-        side=t.at(0,0,0,i*30+15)
-        old=(d*.5,.227*d)
-        for j in range(1,6):
-            a=j*pi/10
-            pt=(d*.5*cos(a),.217*d+d*.558*sin(a))
-            side.stroke(*old,*pt,0,d*.022,d*.022,IVORY)
-            old=pt
-    if lantern:
-        t.c(0,0,d*.77,d*.262,d*.262,d*.057,ASHLAR)
-        t.c(0,0,d*.86,d*.183,d*.183,d*.171,TEAL)
-        for j in range(8):
-            t.at(0,0,0,j*45).c(0,d*.095,d*.863,d*.028,d*.028,d*.17,IVORY)
-        t.c(0,0,d*.943,d*.265,d*.265,d*.039,MARBLE)
-        t.e(0,0,d*.951,d*.221,d*.221,d*.218,roof)
-        t.e(0,0,1.078*d,.053*d,.053*d,.053*d,GOLD)
+    art.cupola(t,d,lantern,roof)
 
 
 def tiled_roof(t,w,d,h,det=False):
-    """Long roof with shallow terracotta slopes and pantile ridge caps."""
-    run=d*.5+.58
-    rise=run*.34
-    a=degrees(atan2(rise,run))
-    for side in (-1,1):
-        t.b(0,side*run*.5,h+rise*.5,w+1.16,hypot(run,rise),.29,ROOF,r=-a*side)
-        t.b(0,side*run,h-.12,w+1.32,.29,.4,TILE)
-        if det:
-            count=int(w/.62)
-            for j in range(count+1):
-                x=(w+.8)*(j/count-.5)
-                t.c(x,side*run*.5,h+rise*.5+.138,.133,.133,hypot(run,rise),TILE,r=90-a*side)
-    t.c(0,0,h+rise+.06,.41,.41,w+1.31,TILE,p=90)
-    for j in range(5):
-        t.b(0,0,h+(j+.21)*rise*.2,w,run*(1.74-j*.379),rise*.24,OCHRE)
+    art.roof(t,w,d,h)
 
 
 def shutter(t,w,h,color=FIR,balcony=False,open_=True):
@@ -548,21 +488,14 @@ def shutter(t,w,h,color=FIR,balcony=False,open_=True):
         for f in (.113,.875):
             t.b(x,-.243,h*f,w*.443,.075,.105,BEAM)
     if balcony:
-        t.b(0,-.49,-.19,w*2.18,1.37,.27,IVORY)
-        t.b(0,-1.06,.86,w*2.08,.099,.13,FOOT)
-        for i in range(-4,5):
-            t.b(i*w*.249,-1.06,.394,.055,.074,.89,FOOT)
-        for side in (-1,1):
-            t.b(side*w,-.58,.86,.11,.99,.13,FOOT)
-            t.b(side*w*.738,-.326,-.452,.24,.57,.44,ASHLAR)
+        art.balcony(t,w*2.21)
 
 
 def villa(t,w,d,h,wall,shade=FIR,detail=1,door=True,hard=True):
     """A merchant house, facing local -Y. The front wall lies at Y=0."""
     t.b(0,d*.5,h*.5,w,d,h,wall,hard=hard)
     t.b(0,d*.5,.63,w+.111,d+.121,1.26,STONE)
-    t.b(0,d*.5,h-.34,w+.414,d+.515,.37,IVORY)
-    t.b(0,d*.5,h-.11,w+.677,d+.724,.24,ASHLAR)
+    art.cornice(t.at(0,d*.5),h-.809,w+.297,d+.296,.51)
     tiled_roof(t.at(0,d*.5),w,d,h,detail>1)
     for i in (-1,1):
         t.b(i*(w*.5-.22),-.077,h*.477,.5,.214,h*.952,ASHLAR)
@@ -606,15 +539,10 @@ def palazzo(t):
     t.b(0,54,23.32,24,17.91,12.64,OCHRE)
     t.b(0,54,17.52,25.07,18.37,1.05,IVORY)
     t.b(0,54,18.23,25.29,18.61,.39,ASHLAR)
-    t.b(0,54,29.47,26,18.82,.74,IVORY)
+    art.cornice(t.at(0,54),28.65,26.22,19.04,1.34)
     t.b(0,54,30,26.28,19.09,.34,ROOF)
     for y in (46,61.97):
-        arch(t.at(0,y),23.6,8.08,16.82,1.79,1.28,IVORY,False)
-        for i in (-1,1):
-            for j in range(1,6):
-                x=j*2
-                z=8.08+8.74*(1-(x/11.8)**2)**.5
-                t.b(i*x,y,(17.56+z)*.5,1.96,1.18,17.58-z,ASHLAR)
+        arch(t.at(0,y),23.6,8.08,16.82,1.79,1.28,IVORY,False,True)
     # A coffered vault links the arches, supported by two pairs of piers.
     for side in (-1,1):
         t.b(side*12.52,59.62,8.62,2.04,7.33,17.24,PEACH,hard=True)
@@ -654,7 +582,7 @@ def palazzo(t):
             x=4*j-6
             column(u.at(x,-.48),5.51,.74)
             if j<3:
-                arch(u.at(x+2,-.48),4,5.51,7.32,.69,.416,IVORY,False)
+                arch(u.at(x+2,-.48),4,5.51,7.32,.69,.416,IVORY,False,True)
         doorway(u,2.68,4.42,TEAL)
         for x in (-4,4):
             shutter(u.at(x,0,1.52),1.41,2.75,FIR)
@@ -681,10 +609,8 @@ def cypress(t,h,hard=True,detail=0):
 
 
 def potted(t,col=ROOF,flowers=True,hard=True):
-    t.b(0,0,.357,.629,.629,.714,col,hard=hard)
-    t.e(0,0,.481,.975,.975,1,col)
-    t.c(0,0,.822,.818,.818,.162,TILE)
-    t.c(0,0,.911,.718,.718,.052,FOOT)
+    t.b(0,0,.197,.563,.563,.394,STONE,hard=hard)
+    art.urn(t,1.053,col)
     if flowers:
         for i in range(8):
             a=i*2.4
@@ -720,16 +646,16 @@ def laundry(t,w,festival=False):
 def loggia(t,n,step=4.32):
     """Strolling arcade bounding the market."""
     span=step*n
-    t.b(0,2.26,6.597,span+.67,5.32,.731,ASHLAR)
-    t.b(0,2.26,7.067,span+.99,5.68,.222,IVORY)
+    t.b(0,2.26,6.577,span+.67,5.32,.529,ASHLAR)
+    art.cornice(t.at(0,2.26),6.696,span+1.03,5.81,.526)
     t.b(0,2.26,7.846,span+1.29,5.91,.211,ROOF,r=13)
     for i in range(n+1):
         x=step*(i-n*.5)
         column(t.at(x),4.31)
         if i<n:
-            arch(t.at(x+step*.5),step,4.31,6.42,.636,.496,IVORY,False)
+            arch(t.at(x+step*.5),step,4.31,6.42,.636,.496,IVORY,False,True)
         if i==0 or i==n:
-            arch(t.at(x,2.27,0,90),4.54,4.31,6.42,.61,.473,IVORY,False)
+            arch(t.at(x,2.27,0,90),4.54,4.31,6.42,.61,.473,IVORY,False,True)
             column(t.at(x,4.54),4.31)
             t.b(x,2.27,7.59,.34,5.32,.541,BEAM,r=13)
             t.b(x,-.65,5.06,.171,1.67,.155,ORE)
@@ -786,8 +712,7 @@ def campanile(t):
     t.b(0,0,13,w,w,26,CREAM,hard=True)
     t.b(0,0,1.24,w+.31,w+.31,2.48,STONE)
     for z in (2.54,9,15.54,22.1,25.97):
-        t.b(0,0,z,w+.31,w+.31,.389,ASHLAR)
-        t.b(0,0,z+.28,w+.51,w+.51,.167,IVORY)
+        art.cornice(t,z-.17,w+.64,w+.64,.69)
     for i in range(4):
         u=t.at(0,0,0,i*90).at(0,-w*.5)
         for z in (4,10.1,16.6):
@@ -796,7 +721,7 @@ def campanile(t):
         for x in (-1.86,-.62,.62,1.86):
             u.b(x,-.12,24,.65,.21,1.94,SLIT)
         column(u.at(-w*.46,.25,26.18),4.66,.78,False)
-        arch(u.at(0,.25,26.18),w*.92,4.66,6.95,.77,.69,IVORY,False)
+        arch(u.at(0,.25,26.18),w*.92,4.66,6.95,.77,.69,IVORY,False,True)
         u.b(w*.478,-.07,13,.44,.38,25.79,ASHLAR)
     t.b(0,0,33.47,w+.82,w+.82,1.04,IVORY)
     t.b(0,0,34.12,w+1.03,w+1.03,.284,TILE)
@@ -831,11 +756,8 @@ def basilica(t):
     doorway(u,3.21,3.77,RED)
     rose(u.at(0,0,8.71),2.731)
     dome(u.at(0,7.52,13.05),12.48,True,TEAL)
-    # Classical pediment framing the entrance.
-    for i in range(9):
-        u.b(0,.326,12.96+i*.31,16.22-i*1.79,1.61,.357,IVORY)
-    for side in (-1,1):
-        u.stroke(0,15.82,8.57*side,12.94,.388,.44,2.39,ROOF)
+    # The tympanum is recessed behind an ogee moulding.
+    art.pediment(u.at(0,.141,12.73),17.68,4.07,3.46)
     u.c(0,-.49,14.11,1.72,1.72,.21,ASHLAR,r=90)
     u.c(0,-.64,14.11,1.27,1.27,.14,ORE,r=90)
     campanile(t.at(49.18,-10.95,0,-90))
@@ -1078,10 +1000,9 @@ def guild(t,col):
             column(t.at(x,y),4.47,.83)
             v=t.at(x,0,0,90)
             if y<0:
-                arch(v,5.26,4.47,6.98,.83,.627,IVORY,False)
-        arch(t.at(0,y),6.4,4.47,7.28,.88,.683,IVORY,False)
-    t.b(0,0,7.57,7.59,6.62,.829,ASHLAR)
-    t.b(0,0,8.09,7.74,6.79,.29,IVORY)
+                arch(v,5.26,4.47,6.98,.83,.627,IVORY,False,True)
+        arch(t.at(0,y),6.4,4.47,7.28,.88,.683,IVORY,False,True)
+    art.cornice(t,7.226,7.79,6.91,.997)
     t.b(0,0,10.25,7.38,6.32,4.22,col)
     t.b(0,0,12.31,7.56,6.52,.39,IVORY)
     tiled_roof(t,7.68,6.43,12.49,True)

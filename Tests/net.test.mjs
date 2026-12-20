@@ -46,7 +46,7 @@ test('browser transport', {timeout: 180000}, async t => {
             await tab.goto(url);
             return tab;
         }));
-        if (mode === 'relay') await guest.evaluate(() => {
+        if (mode === 'relay') for (const tab of [host,guest]) await tab.evaluate(() => {
             // Simulate a broken TCP connection without closing the game.
             window.WebSocket = class extends WebSocket {
                 constructor(...args) { super(...args); window.socket = this; }
@@ -91,11 +91,16 @@ test('browser transport', {timeout: 180000}, async t => {
         assert.ok(await guest.evaluate(() => received[0].hello));
 
         if (mode === 'relay') {
-            await guest.evaluate(() => socket.close());
-            for (const tab of [guest, host]) {
-                await tab.waitForFunction(() => events.some(e => e.state === 'disconnected'));
-                await until(tab, 'connected');
-                await tab.waitForFunction(() => received.filter(e => e.hello).length === 2);
+            let broken = 0;
+            for (const fault of [guest,host]) {
+                await fault.evaluate(() => socket.close());
+                ++broken;
+                for (const tab of [guest, host]) {
+                    await tab.waitForFunction(n => events.filter(
+                        e => e.state === 'disconnected').length === n, broken);
+                    await until(tab, 'connected');
+                    await tab.waitForFunction(n => received.filter(e => e.hello).length === n, broken+1);
+                }
             }
         }
         await guest.evaluate(() => net.close());

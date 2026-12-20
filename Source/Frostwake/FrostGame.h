@@ -18,12 +18,15 @@ class AFrostMode : public AGameModeBase
     GENERATED_BODY()
 public:
     AFrostMode();
+    virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
     virtual void PreLogin(const FString& Options, const FString& Address,
         const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
     virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
     virtual void Logout(AController* Exiting) override;
+    bool bResumeWatch = false;
 private:
     TWeakObjectPtr<APlayerController> Wardens[2];
+    int32 ActiveSeats() const;
 };
 
 UCLASS()
@@ -38,9 +41,14 @@ public:
 
     UPROPERTY(Replicated) TArray<int32> Gears;
     UPROPERTY(Replicated) int32 Online = 0;
+    void CheckpointIfChanged();
+    bool bSaveFailed = false;
 private:
     UPROPERTY() TObjectPtr<AFrostWorld> Fortress;
     float Clock = 0;
+    int32 WatchSeed = 0;
+    int32 LastMask = 0;
+    int32 LastCars = 0;
 };
 
 UCLASS()
@@ -94,6 +102,8 @@ public:
 private:
     FString Address;
     bool bJoining = false;
+    bool bCheckedSave = false;
+    int32 SavedCount = 0;
     double JoinTime = -100;
     void Lobby(APlayerController* PC, float W, float H);
     void Chart(const AFrostWarden* Me, const AFrostState* GS, float W, float H);
