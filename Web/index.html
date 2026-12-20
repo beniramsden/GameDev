@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102934">
+<title>Frostwake · The Last Crossing</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="game" aria-label="Vespera in first person"></canvas>
+<div id="shade"></div>
+<section id="front">
+  <div class="brand">
+    <svg viewBox="0 0 246 62" width="184" height="53" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+      <path d="M5 49H91M155 49H241M72 49L101 35 112 41 132 21 173 49M127 26l8 12 4-3 10 14M88 49l25-19 9 3M93 32a33 33 0 0 1 62 0M98 30a28 28 0 0 1 52 0M123 0v15M75 13l13 9M171 13l-13 9M69 32l15 4M177 32l-15 4"/>
+      <path d="m123 45 4 6-4 7-4-7zM109 51h28" fill="currentColor"/>
+    </svg>
+    <h1>Frostwake</h1>
+    <div class="smallcaps subtitle">The Last Crossing</div>
+  </div>
+  <div id="preamble">Three cars hang above the gorge. The register lists twenty-six passengers. From the far side, twenty-seven voices answer.</div>
+  <div id="home">
+    <button id="host" class="primary" disabled>Host expedition <i>→</i></button>
+    <button id="resume" hidden>Resume expedition <i>⟲</i></button>
+    <button id="join">Join a friend <i>→</i></button>
+    <div class="choices"><button id="practice" class="text">Practice alone</button><button id="guide" class="text">Field guide</button></div>
+    <div class="connection">
+      <label for="mode">Connection</label>
+      <select id="mode"><option value="online">Online · peer to peer</option><option value="relay">LAN / VPN</option><option value="local">Two tabs</option></select>
+    </div>
+  </div>
+  <form id="codeform" hidden>
+    <label for="code">Your friend’s invitation code</label>
+    <input id="code" autocomplete="off" placeholder="ABC123" maxlength="9" spellcheck="false">
+    <button class="primary" id="enter">Join expedition <i>→</i></button>
+    <button type="button" class="text back">← Back</button>
+  </form>
+  <div id="busy" hidden><div class="smallcaps" id="progress">Reaching the pass...</div><button class="text back">Cancel</button></div>
+  <div id="error" role="alert"></div>
+</section>
+<div id="edition"><span class="diamond"></span> Vespera &nbsp; / &nbsp; Two-player co-op</div>
+<div id="hud" hidden>
+   <div id="topLeft" class="glass"><div id="identity"></div><div id="goal"></div></div>
+   <div id="compass"><span id="bearing">N</span><div id="course"></div></div>
+   <div id="topRight"><div id="room" class="glass"></div><div id="hint"></div></div>
+   <div id="reticle"></div>
+   <div id="markers"></div>
+   <div id="report" class="glass" hidden></div>
+   <div id="prompt" class="glass" hidden><h2 id="station"></h2><div id="lines"></div></div>
+   <div id="keys"><b>M</b> Map &amp; journal &nbsp; <b>F</b> Signal &nbsp; <b>Esc</b> Menu</div>
+</div>
+<section id="atlas" hidden>
+  <div id="folio">
+    <div class="heading"><div><div class="smallcaps gold">The watch register</div><h2>Vespera</h2></div><button class="text" id="closeMap">Close &nbsp; ×</button></div>
+    <div class="columns">
+      <div id="map"><canvas id="paper" width="1320" height="1150"></canvas><div id="pins"></div><div id="persons"></div></div>
+      <div id="ledger"><div id="summary" class="smallcaps"></div><div id="places"></div><h3 id="record"></h3><p id="entry"></p></div>
+    </div>
+    <footer><span><em>◆</em> Townsfolk &nbsp; · &nbsp; <strong>✓</strong> Complete &nbsp; · &nbsp; <span id="mapRole"></span></span><span>Select a site to track it</span></footer>
+  </div>
+</section>
+<div id="overlay" hidden>
+  <div class="dialog">
+    <div class="smallcaps gold" id="eyebrow">Field guide</div>
+    <h2 id="topic"></h2>
+    <div id="guideText"></div>
+    <div class="choices" id="settings" hidden><button class="text" id="sound">Sound on</button><label>Look <input id="sensitivity" type="range" min="4" value="11" max="25"></label></div>
+    <button id="backToGame" class="primary">Return</button>
+    <button id="quit" hidden>Leave expedition</button>
+  </div>
+</div>
+<div id="loading"><div class="smallcaps">Opening Vespera</div><div class="bar"></div></div>
+<script>/*SCRIPT*/</script>
+</body></html>

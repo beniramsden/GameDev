@@ -9,7 +9,7 @@ namespace Frost::Cargo
 constexpr int Claims = 256, Lines = 512;
 enum Index
 {
-    Rack = 136, Chest = 141, Hand = 146, Names = 148, ExchangeDelay = 153, Mirror = 154,
+    Rack = 136, Chest = 141, Hand = 146, Names = 148, ExchangeDelay = 153, Mirror = 154, Moving = 155,
     Gust = 156, Need = 159, Lane = 162, Phase, Aim, Drum, Bracer, BraceTime,
     Flight, Impact, Strength, Hits, LastShot, ReportTime, Bolt, Lamps
 };
@@ -17,7 +17,7 @@ enum Reply
 {
     Quiet, Done, Carrying, NotHere, Unsigned, BringPartner, Witnessed, NoParcel,
     Filed, Mismatch, HallClear, Released, ClaimsHint, PaperTrail, NeedBrace, Braced,
-    Beyond, Fired, InFlight, LineHint
+    Beyond, Fired, InFlight
 };
 enum Shot { Caught = 1, TooLow, TooHigh, PastWest, PastEast };
 
@@ -86,7 +86,7 @@ inline int hook(int step) { return 5 - magnitude(4 - step % 8); }
 inline void tick(int* s, const float* xy)
 {
     if (s[ExchangeDelay]) --s[ExchangeDelay];
-    if (s[0] & Lines) return;
+    if (!s[Moving] || (s[0] & Lines)) return;
     if (s[Bracer] && (!--s[BraceTime] || !near(xy,s[Bracer]-1,24,28))) release(s);
     if (s[ReportTime]) --s[ReportTime];
     const int ticks = stepTicks(s);
@@ -187,6 +187,7 @@ inline int act(int* s, int slot, int id, int dir, const float* xy)
     if (id != 120 && id != 121) return Quiet;
     if (s[0] & Lines) return Done;
     if (s[Flight]) return InFlight;
+    s[Moving] = 1;
     if (id == 121)
     {
         if (dir < 0)
@@ -230,7 +231,7 @@ inline const char* feedback(int result)
         case NoParcel: return "Take an heirloom from the south stands first.";
         case Filed: return "Chest updated.";
         case Mismatch: return "The witnesses disagree. Swap parcels in the chests.";
-        case HallClear: return "The Letter contains a copy of the order to abandon car three.";
+        case HallClear: return "The Letter proves the Duke abandoned car three.";
         case ClaimsHint: return "Compare both books. Chest 1 is west, chest 5 east.";
         case PaperTrail: return "Someone seized their goods while the families were still aboard.";
         case NeedBrace: return "Have your partner brace the windlass and stay there.";
@@ -238,7 +239,6 @@ inline const char* feedback(int result)
         case Beyond: return "That wind would carry the bolt beyond the rack.";
         case Fired: return "Line away!";
         case InFlight: return "Wait for the line to land.";
-        case LineHint: return "The moving hook reverses at 1 and 5.";
         default: return "";
     }
 }
@@ -259,8 +259,8 @@ inline const char* describe(const int* s, int slot, int id)
     }
     if (id >= 100 && id <= 112 && (s[0] & Claims))
         return "Five heirlooms returned. In the Letter,\n"
-               "a copy of the order to abandon car three.\n"
-               "The families have their proof.";
+               "the Duke's order to abandon car three.\n"
+               "Nico was right. The families have proof.";
     if (id == 111 || id == 112)
     {
         const char* a = article(s[Names]);
@@ -301,7 +301,7 @@ inline const char* describe(const int* s, int slot, int id)
     else if (id == 110)
     {
         out.add("You   ").add(article(held)).add("     Partner   ").add(article(s[Hand+1-slot]))
-           .add("\nTake parcels south. Both stand here.\n")
+           .add("\nCollect from south. Both stand here.\n")
            .add("E   Exchange and witness both parcels\n")
            .add("Q   Return yours to its south stand\n")
            .add("Fill north chests using both books.");
@@ -322,7 +322,7 @@ inline const char* describe(const int* s, int slot, int id)
                .add("\nSet drum as called. Stay by the crank.\nQ   Cycle drum    E   Brace for 10 s\n");
         if (s[Flight]) out.add("In flight to bay ").number(s[Impact]);
         else if (s[Bracer]) out.add("Braced    ").seconds(s[BraceTime]);
-        else if (!s[ReportTime]) out.add("Waiting for windlass");
+        else if (!s[ReportTime]) out.add(s[Moving] ? "Waiting for windlass" : "Touch either control to start the hook");
         else
         {
             static constexpr const char* reports[] = {

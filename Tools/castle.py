@@ -82,7 +82,7 @@ def lamppost(t, banner=None, lights=False):
         t.b(1.23*i,0,3.64,.06,.06,.46,ORE)
     lamp(t.at(-1.23),2.46,lights=lights,big=.87)
     if banner:
-        pennant(t.at(1.02,0,3.55),.87,2.05,banner,False)
+        pennant(t.at(1.02,0,3.55),.87,1.38,banner,False)
     else:
         lamp(t.at(1.23),2.46,big=.87)
 
@@ -205,8 +205,8 @@ def clock(t,r):
     """The brass sun on the civic clock marks the end of the day's trade."""
     for depth,diam,col,glow in (
         (0,2.34,FOOT,0),(-.24,2.17,IVORY,0),(-.34,2.05,ORE,0),
-        (-.42,1.97,LIT,1),(-.51,1.88,ROOF,0),
-        (-.56,1.45,GOLD,0),(-.6,1.406,TEAL,0),(-.65,1.24,ROOF,0)):
+        (-.42,1.97,LIT,1),(-.51,1.88,SLIT,0),
+        (-.56,1.45,GOLD,0),(-.6,1.406,TEAL,0),(-.65,1.24,SLIT,0)):
         t.c(0,depth,0,diam*r,diam*r,.21,col,r=90,g=glow)
     for i in range(24):
         a = pi*i/12
@@ -245,23 +245,6 @@ def keg(t,h=1.3):
     for z in (.124,.252,.784,.907):
         t.c(0,0,h*z,.735*h,.735*h,h*.058,FOOT)
     t.c(0,0,.972*h,.71*h,.71*h,h*.055,PINE)
-
-
-def firebox(t,h=1.75):
-    """A brazier on a column of dressed stone."""
-    t.b(0,0,h*.37,1.05,1.05,h*.74,STONE,hard=True)
-    t.b(0,0,.17,1.28,1.28,.34,FOOT)
-    t.b(0,0,h*.65,1.21,1.21,.2,ASHLAR)
-    t.c(0,0,h*.735,1.27,1.27,.14,ORE)
-    t.c(0,0,h*.79,1.52,1.52,.24,SLIT)
-    t.c(0,0,h*.86,1.63,1.63,.142,ORE)
-    t.c(0,0,h*.916,1.37,1.37,.11,'ff7f4d',g=1.77)
-    for i in range(8):
-        u = t.at(0,0,h*.93,i*45)
-        u.b(0,.736,.163,.112,.117,.46,FOOT)
-        u.k(0,.309,.126,.33,.33,.43+.26*cos(i*1.61),'ff7f4d',r=i*4-10,g=1.52)
-    t.k(0,0,h*.94+.29,.59,.59,.79,LIT,p=-8,g=1.92)
-    t.l(0,0,h+.32,7,1.44)
 
 
 def market(t,col,cargo=0):
@@ -403,8 +386,8 @@ def smithy(t):
     u.c(0,-1.57,9.86,1,1,.66,ORE,r=90)
     u.c(0,-1.89,9.86,.46,.46,.11,LIT,r=90,g=.77)
     # Stacked timber for the furnace on the north side.
-    lumber(t.at(-53,-34,0,21))
-    lumber(t.at(-53.86,-31,0,-5))
+    lumber(t.at(-54.92,-36.66,0,12))
+    lumber(t.at(-53.86,-33.31,0,-5))
     for i in range(4):
         crate(t.at(-42.3+i*1.7,-29.1,0,7),1.38,RED if i==2 else None)
     for dx in (-2,0,2):
@@ -470,7 +453,12 @@ def arch(t,w,spring,crown,depth,strip,col=IVORY,posts=True):
     for i in range(1,sections+1):
         a = pi*i/sections
         pt = (-w*.5*cos(a),spring+(crown-spring)*sin(a))
-        t.stroke(*last,*pt,0,strip,depth,col)
+        dx,dz=pt[0]-last[0],pt[1]-last[1]
+        length=hypot(dx,dz)
+        # Each joint is bevelled by extending the ends a fraction of the
+        # stone depth. This closes hairline openings seen from beneath.
+        t.b((pt[0]+last[0])*.5,0,(pt[1]+last[1])*.5,
+            length+strip*2.1/sections,depth,strip,col,p=-degrees(atan2(dz,dx)))
         last=pt
     t.b(0,0,crown,strip*1.3,depth*1.27,strip*1.41,ASHLAR)
 
@@ -615,23 +603,43 @@ def railing(t,w,hard=True):
 
 def palazzo(t):
     """An elevated loggia carries the civic clock across the tramway."""
-    t.b(0,54,23.32,24,9,12.64,OCHRE)
-    t.b(0,54,17.52,25.07,10.23,1.05,IVORY)
-    t.b(0,54,18.23,25.29,10.41,.39,ASHLAR)
-    t.b(0,54,29.47,26,10.62,.74,IVORY)
-    t.b(0,54,30,26.28,10.87,.34,ROOF)
-    for y in (50,57.91):
+    t.b(0,54,23.32,24,17.91,12.64,OCHRE)
+    t.b(0,54,17.52,25.07,18.37,1.05,IVORY)
+    t.b(0,54,18.23,25.29,18.61,.39,ASHLAR)
+    t.b(0,54,29.47,26,18.82,.74,IVORY)
+    t.b(0,54,30,26.28,19.09,.34,ROOF)
+    for y in (46,61.97):
         arch(t.at(0,y),23.6,8.08,16.82,1.79,1.28,IVORY,False)
         for i in (-1,1):
             for j in range(1,6):
                 x=j*2
                 z=8.08+8.74*(1-(x/11.8)**2)**.5
                 t.b(i*x,y,(17.56+z)*.5,1.96,1.18,17.58-z,ASHLAR)
-    clock(t.at(0,49.34,23.63),4.41)
+    # A coffered vault links the arches, supported by two pairs of piers.
+    for side in (-1,1):
+        t.b(side*12.52,59.62,8.62,2.04,7.33,17.24,PEACH,hard=True)
+        t.b(side*12.52,59.64,.83,2.42,7.59,1.66,STONE)
+        t.b(side*12.52,59.64,8.02,2.57,7.89,.59,IVORY)
+        t.b(side*11.89,46.73,4.19,1.56,2.61,8.38,IVORY,hard=True)
+        t.b(side*11.89,46.73,8,1.94,3.07,.57,ASHLAR)
+        for j in range(4):
+            lancet(t.at(side*11.6,48.27+j*2.88,2.42,side*-90),1.35,4.15,j%2==0,True)
+        for y in (49.15,54.01,58.83):
+            t.b(side*11.39,y,8.52,.76,.784,17.04,IVORY,hard=True)
+            t.b(side*11.39,y,1.14,1,1.08,2.28,STONE)
+            t.b(side*11.39,y,10.84,.96,.933,.52,ASHLAR)
+            lamp(t.at(side*10.82,y),3.49,lights=y==54.01,big=1.58)
+        for strip in (2.33,5.54,8.56):
+            t.b(strip*side,54,16.91,.344,15.82,.486,IVORY)
+    for y in (49.15,54.01,58.83):
+        t.b(0,y,16.61,22.97,.442,.419,ASHLAR)
+        for x in (-2.33,2.33):
+            t.b(x,y,16.23,.812,.812,.501,GOLD,a=45)
+    clock(t.at(0,44.86,23.63),4.41)
     dome(t.at(0,54,30.51),17.91,True)
     for side in (-1,1):
         for x in (7,9.93):
-            lancet(t.at(side*x,49.5,19.6),1.61,6.7,True,True)
+            lancet(t.at(side*x,45.03,19.6),1.61,6.7,True,True)
         u=t.at(side*17.58,46.25)
         u.b(0,5.83,10.18,12,11.66,20.36,PEACH,hard=True)
         u.b(0,5.83,.88,12.37,11.96,1.76,STONE)
@@ -655,19 +663,8 @@ def palazzo(t):
             pennant(u.at(x,-.63,17.64),1.34,7.51,RED)
         villa(t.at(side*31.53,48),14.84,9.62,11.48,CREAM,TEAL,1)
         villa(t.at(side*45.63,49),12.95,8.81,8.19,ROSE,FIR,1)
-        railing(t.at(side*58.5,57.97),13)
-    railing(t.at(0,58.25),23.44)
 
 
-def build(s):
-    t=Bay(s)
-    ground(t)
-    palazzo(t)
-    smithy(t)
-    market_ward(t)
-    basilica(t)
-    winery(t)
-    garden(t)
 
 
 def cypress(t,h,hard=True,detail=0):
@@ -745,17 +742,17 @@ def market_ward(t):
     """Between the two loggias lie the baker's guild and the cloth traders."""
     for side,col in ((-1,RED),(1,TEAL)):
         a=-90*side
-        villa(t.at(side*16.32,-42,0,a),12.17,8.54,12.2 if side<0 else 14.42,
+        villa(t.at(side*16.32,-43.08,0,a),11.17,8.54,12.2 if side<0 else 14.42,
               OCHRE if side<0 else PEACH,col,2)
-        loggia(t.at(side*11.89,-42,0,a),3,4.04)
+        loggia(t.at(side*11.89,-43.08,0,a),3,3.71)
         villa(t.at(side*23.72,-32.22,0,a),8.25,9.46,10.62,
               ROSE if side<0 else MINT,FIR,1)
         villa(t.at(side*12.17,-49.91,0,180),12.77,7.87,8.76,PEACH,FIR,1)
-        market(t.at(side*14,-35.67,0,180),col,0 if side<0 else 2)
+        market(t.at(side*14,-35.21,0,180),col,0 if side<0 else 2)
         market(t.at(side*18.86,-26.86,0,-16*side),GOLD if side<0 else RED,1)
         market(t.at(side*9.97,-27.53,0,23*side),TEAL if side<0 else RED,0)
-        crate(t.at(side*16.77,-37.99,0,-8),1.27,col)
-        keg(t.at(side*17.88,-37.58))
+        crate(t.at(side*18.03,-35.81,0,-8),1.27,col)
+        keg(t.at(side*17.23,-34.52))
         handcart(t.at(side*19.91,-32.48,0,-12*side),col)
         # Vertical accents on the corners frame the distant civic dome.
         potted(t.at(side*6.52,-35.15),ROOF,False)
@@ -764,8 +761,8 @@ def market_ward(t):
         potted(t.at(side*7.27,-34.28))
         potted(t.at(side*11.41,-37.93))
         lamppost(t.at(side*6.02,-26.13,0,0 if side>0 else 180),col,True)
-        laundry(t.at(side*19.12,-35.75,9.67,-31*side),9.6)
-        laundry(t.at(side*17.49,-29.41,6.91,-12*side),12.4,True)
+        laundry(t.at(side*20.02,-35.33,9.67,36*side),9.44)
+        laundry(t.at(side*16.645,-29.41,6.91),11.65,True)
         for x in (10.82,22.47):
             f=t.at(x*side,-29.41,0,0)
             f.b(0,0,3.47,.217,.217,6.94,BEAM,hard=True)
@@ -881,8 +878,8 @@ def winery(t):
     for i in range(4):
         keg(t.at(-44.49,12.48+i*1.22),1.78)
         keg(t.at(-44.53,22.07+i*1.23),1.87)
-    vineyard(t.at(-55,35),4)
-    vineyard(t.at(-55,44),3)
+    vineyard(t.at(-55,33.81),4)
+    vineyard(t.at(-55,44.32),3)
     keg(t.at(-39.76,34.38),1.83)
     keg(t.at(-39.84,36.06),1.43)
     keg(t.at(-38.42,37.52),1.66)
@@ -982,3 +979,142 @@ def garden(t):
     e.b(-.396,-.339,1.885,.53,.073,.65,PEACH)
     e.b(-.394,-.351,2.213,.619,.082,.131,TILE)
     e.e(.128,-.339,1.816,.22,.088,.83,FIR)
+
+
+def silhouette(t,w,d,h,col,windows=True):
+    """Lower town. Only a few windows are visible beyond the terraces."""
+    t.b(0,0,h*.5,w,d,h,col)
+    t.b(0,0,h-.16,w+.47,d+.42,.34,IVORY)
+    for side in (-1,1):
+        t.b(0,side*d*.25,h+.086*d,w+.88,d*.54,.47,ROOF,r=-side*19)
+    t.b(.26*w,-.12*d,h+.14*d,w*.12,d*.136,d*.392,STONE)
+    if windows:
+        for x in (-.32,0,.32):
+            for z in (.34,.729):
+                t.b(x*w,-d*.5,.15+z*h,1.39,.19,2.23,SLIT)
+
+
+def aqueduct(t,n,span):
+    """An old viaduct traverses the gorge behind the city."""
+    t.b(0,0,1.05,n*span,5.61,2.1,STONE)
+    for i in (-1,1):
+        t.b(0,i*2.71,1.99,n*span,.51,1.73,ASHLAR)
+    for j in range(n+1):
+        x=(j-.5*n)*span
+        t.b(x,0,-21,2.72,5.73,43,STONE)
+        t.b(x,0,-8.03,3.45,6.12,1.03,IVORY)
+        if j<n:
+            arch(t.at(x+.5*span),span,-8.07,.11,5.65,1.35,ASHLAR,False)
+            for i in (-1,1):
+                t.b(x+span*(.5+i*.354),0,-1.32,2.76,5.09,3.27,STONE)
+
+
+def outskirts(t):
+    """Low, walkable parapets overlook vineyards and the lower town."""
+    rng=Random(612)
+    for side in (-1,1):
+        railing(t.at(side*65.25,0,0,-90*side),116.9)
+        # Open sight lines on the eastern and western terraces, with houses
+        # between. All windows overlook the plaza, and roofs are out of bounds.
+        for j,y in enumerate((-48,-34,-18,16,29,48)):
+            v=t.at(side*65.36,y,0,-90*side)
+            villa(v,11.81,8.34,8.64+(j%3)*3.17,STUCCO[(j+side)%6],
+                  FIR if j%2 else TEAL,0)
+        for j in range(9):
+            x=side*rng.uniform(78,88)
+            y=-58+j*14.1
+            silhouette(t.at(x,y,-8,-90*side),12.44,11.08,
+                       rng.uniform(12,27),rng.choice(STUCCO))
+        for j in range(13):
+            cypress(t.at(62.08*side,-54+j*8.85),rng.uniform(5.42,10.26),True)
+        for x in range(3):
+            cypress(t.at(side*(56.12+x*2.41),53.57),rng.uniform(7.66,12.35),True,7)
+        for j in range(4):
+            x=(22.7+j*11.8)*side
+            v=t.at(x,-63.31,-.41,180)
+            silhouette(v,11.46,9.79,rng.uniform(11,18),rng.choice(STUCCO))
+        aqueduct(t.at(72*side,83,1,9*side),5,16.38)
+    railing(t.at(0,-58.25,0,180),130.35)
+    railing(t.at(0,58.25),130.35)
+    # Far-side station. The moving carriers ride in at 14.4 m above datum.
+    t.b(0,133,-24.62,52.24,27.25,66.12,STONE)
+    t.b(0,128,8.49,19.86,20.03,1.02,WOOD)
+    t.b(0,132,15.63,21.22,9.96,14.28,OCHRE)
+    t.b(0,126.86,14.23,11.82,.39,10.48,SLIT)
+    arch(t.at(0,126.73,9),12.37,6.73,11.1,.74,.501,IVORY)
+    tiled_roof(t.at(0,132),21.41,10.25,22.93)
+    for s in (-1,1):
+        silhouette(t.at(s*16.3,129.68,8.41),10.43,11.72,9.67,PEACH)
+        for j in range(4):
+            cypress(t.at(s*(12+3.2*j),121.16,8.24),6.77+2.55*sin(j),False)
+        t.b(s*7.67,122.46,9.66,.34,9.21,1.41,BEAM)
+        pennant(t.at(s*8.61,126.76,21.76),2.71,10.43,RED)
+    t.b(0,0,-21.15,135.41,119.41,40.1,STONE)
+    for y in (80,104):
+        for x in (-7.302,7.302):
+            t.b(x,y,-24.86,1.54,1.66,26.86,STONE)
+            t.b(x,y,-11.66,2.13,2.37,.73,IVORY)
+    t.b(0,0,-44,820,820,.41,WATER)
+    # Rolling foothills in the native world. The Web renderer replaces the
+    # far backdrop with a terrain mesh and atmospheric perspective.
+    for j in range(24):
+        a=15*j
+        r=t.at(0,0,0,a).at(0,rng.uniform(192,222),-40)
+        h=rng.uniform(135,206)
+        r.e(0,0,0,187,122,h,GRASS,a=rng.uniform(-16,16),p=rng.uniform(-19,19))
+        r.e(35,17,0,143,116,h*.847,OLIVE,p=rng.uniform(-19,19))
+        r.e(0,128,0,289,178,h*1.79,LEAF,p=rng.uniform(-24,24))
+        for k in range(7):
+            x=rng.uniform(-49,49)
+            y=rng.uniform(-31,11)
+            z=h*.42
+            r.e(x,y,z,12,12,rng.uniform(19,32),FIR)
+
+
+def guild(t,col):
+    """A free-standing guild counting room carried over the street on arches."""
+    for y in (-2.63,2.63):
+        for x in (-3.2,3.2):
+            column(t.at(x,y),4.47,.83)
+            v=t.at(x,0,0,90)
+            if y<0:
+                arch(v,5.26,4.47,6.98,.83,.627,IVORY,False)
+        arch(t.at(0,y),6.4,4.47,7.28,.88,.683,IVORY,False)
+    t.b(0,0,7.57,7.59,6.62,.829,ASHLAR)
+    t.b(0,0,8.09,7.74,6.79,.29,IVORY)
+    t.b(0,0,10.25,7.38,6.32,4.22,col)
+    t.b(0,0,12.31,7.56,6.52,.39,IVORY)
+    tiled_roof(t,7.68,6.43,12.49,True)
+    for i in range(4):
+        u=t.at(0,0,0,90*i).at(0,-3.17 if i%2==0 else -3.71)
+        for x in (-1.44,1.44):
+            lancet(u.at(x,0,8.68),1.58,2.91,i%3==0,True)
+        pennant(u.at(0,-.47,11.09),1.17,4.08,RED if col==PEACH else TEAL)
+
+
+def arcade_square(t):
+    for side in (-1,1):
+        guild(t.at(15.96*side,-20),PEACH if side<0 else OCHRE)
+        potted(t.at(11.71*side,-22.63),ROOF,False)
+        cypress(t.at(11.71*side,-22.63,.74),9.97 if side>0 else 8.47,False,12)
+        potted(t.at(10.75*side,-22.86))
+        potted(t.at(12.78*side,-23.79))
+        # Trestles at the edge of the traffic lanes.
+        market(t.at(8.49*side,15.47,0,-12*side),RED if side<0 else TEAL,0)
+        handcart(t.at(9.53*side,23.14,0,27*side),TEAL if side<0 else RED)
+        t.b(12.38*side,-22.51,12.77,.155,.151,2.31,BEAM)
+        t.e(12.38*side,-22.51,13.95,.279,.279,.27,GOLD)
+    laundry(t.at(0,-22.51,13.78),24.76,True)
+
+
+def build(s):
+    t=Bay(s)
+    ground(t)
+    palazzo(t)
+    smithy(t)
+    market_ward(t)
+    basilica(t)
+    winery(t)
+    garden(t)
+    outskirts(t)
+    arcade_square(t)

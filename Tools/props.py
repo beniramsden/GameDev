@@ -1,26 +1,26 @@
-"""Frostwake characters and machinery. Build once for both runtimes.
+"""Vespera characters and machinery. Build once for both runtimes.
 
 All distances are metres. Characters face local +X and cabinets face local -Y.
-Use the same narrow selection of stone, timber and metals as the castle.
+Use the same narrow selection of stone, timber and metals as the town.
 """
 from math import atan2, cos, degrees, hypot, radians, sin
 
 BRASS, COPPER, GILT = '#dfad62', '#95633c', '#ffe79b'
 INK, IRON, STEEL = '#151c29', '#283140', '#647389'
-BASE, STONE, CARVED = '#38415a', '#5c6980', '#8492a7'
+BASE, STONE, CARVED = '#564842', '#a68c74', '#c1a887'
 BEAM, OAK, PINE = '#553935', '#845342', '#bc885c'
-FUR, SNOW, LIGHT = '#efe2c4', '#d8e7ef', '#ffbd64'
+LINEN, TILE, LIGHT = '#efe2c4', '#ba5535', '#ffbd64'
 RED, TEAL, BLUE = '#973f35', '#266369', '#233952'
 EMBER, FROST, LIT = '#ff7f4d', '#6eddff', '#89ffd2'
 
 # Body colour, accessory colour, skin, hair, yaw.
 PEOPLE = (
-    ('Steward Mara', -5, -33, '#5d405d', '#d3b975', '#e4ab7a', '#dddace', -54),
+    ('Steward Mara', -5, -33, '#832a4e', '#e6b451', '#da9870', '#5c3b34', -54),
     ('Smith Iva', -23, -23, RED, '#754632', '#9c6048', '#291f1f', -35),
-    ('Cantor Sol', 23, -23, BLUE, '#287878', '#dc9670', '#70402e', -135),
-    ('Porter Arno', -23, 23, '#516147', '#d98733', '#d69768', '#473738', -67),
-    ('Surveyor Fen', 23, 23, TEAL, '#743953', '#c07854', '#42342c', -120),
-    ('Courier Pip', 5, 2, '#975129', RED, '#edaf83', '#7a462d', -144),
+    ('Cantor Sol', 23, -23, BLUE, '#4270a8', '#dc9670', '#70402e', -135),
+    ('Porter Arno', -23, 23, '#416453', '#d98733', '#d69768', '#473738', -67),
+    ('Surveyor Fen', 23, 23, TEAL, '#d19042', '#c07854', '#42342c', -120),
+    ('Courier Pip', 5, 2, '#d7742d', RED, '#edaf83', '#7a462d', -144),
     ('Engineer Vesa', -10, 36, BLUE, '#906047', '#8b5342', '#29262b', -49),
 )
 
@@ -112,121 +112,217 @@ def lantern(f, r=.09):
     f.cyl(0, 0, 2*r, .32*r, .32*r, .7*r, INK)
 
 
+def oval(f, start, end, diameter, color, extra=.04, depth=1):
+    """Rounded tapered fabric and anatomical forms with a long axis."""
+    x,y,z=start
+    xx,yy,zz=end
+    dx,dy,dz=xx-x,yy-y,zz-z
+    f.ball(x+dx*.5,y+dy*.5,z+dz*.5,diameter,diameter*depth,hypot(dx,dy,dz)+extra,
+           color,degrees(atan2(dy,dx)),pitch=degrees(atan2(hypot(dx,dy),dz)))
+
+
+def face(f, i, skin, hair, coat, accent, simple):
+    """Ochre portrait palette, sculpted jaw, brow planes and tilted berets."""
+    brown='#402d29'
+    beard=i in (3,4,10,12,15)
+    blush='#bc7054' if skin not in ('#9c6048','#8b5342') else '#854336'
+    shadow=hair if hair!='#e2cfbe' else '#6a5041'
+    f.ball(-.016,0,1.648,.265,.238,.284,hair)
+    f.ball(.032,0,1.64,.225,.216,.271,skin)
+    f.ball(.066,0,1.566,.143,.161,.143,skin)
+    f.ball(.095,0,1.528,.085,.117,.066,skin)
+    f.ball(.145,0,1.612,.031,.031,.074,skin,pitch=-16)
+    f.ball(.156,0,1.587,.041,.033,.029,skin,pitch=-9)
+    f.ball(.142,0,1.547,.013,.057,.012,'#853d37',roll=(i%3-1)*5)
+    if not simple:
+        f.ball(.14,0,1.54,.013,.048,.011,blush)
+    for sign in (-1,1):
+        f.ball(.005,sign*.105,1.614,.048,.035,.074,skin,roll=-sign*6)
+        f.ball(.024,sign*.117,1.581,.025,.022,.03,BRASS)
+        f.ball(.103,sign*.057,1.591,.058,.071,.063,skin)
+        # Eyes look slightly inward so an interlocutor reads the gaze.
+        y=sign*.046
+        f.ball(.136,y,1.633,.024,.044,.024,'#fff0db',yaw=sign*12)
+        f.ball(.146,y-.003*sign,1.633,.013,.02,.023,brown)
+        brow=(10,-12,8,4,-6,9,-12,7)[i%8]
+        f.ball(.137,sign*.049,1.661,.015,.064,.014,shadow,yaw=sign*16,roll=sign*brow)
+        if not simple:
+            f.ball(.152,y-.003*sign,1.634,.009,.012,.017,INK)
+            f.ball(.158,y-.006*sign,1.638,.006,.006,.007,'#fff7e6',glow=.226)
+            f.ball(.143,y,1.645,.012,.047,.006,shadow,yaw=sign*14,roll=sign*5)
+            f.ball(.145,sign*.017,1.583,.022,.023,.017,skin)
+            f.ball(.141,sign*.026,1.549,.011,.016,.007,'#713931',roll=sign*8)
+        # A centre part swept around the ear into either curls or a braided bun.
+        f.ball(.023,sign*.076,1.726,.231,.104,.114,hair,pitch=-18,roll=sign*14)
+        f.ball(.019,sign*.094,1.674,.121,.054,.121,hair,pitch=24)
+        f.ball(-.057,sign*.079,1.618,.153,.097,.175,hair,pitch=13)
+        if beard:
+            f.ball(.096,sign*.057,1.529,.092,.057,.147,hair,pitch=-34*1.0)
+            f.ball(.143,sign*.024,1.557,.036,.063,.027,hair,roll=-sign*17)
+        if i in (1,5,8,11,14,17):
+            f.ball(-.102,sign*.081,1.669,.102,.077,.177,hair,pitch=23)
+            f.ball(-.157,sign*.043,1.685,.136,.109,.147,hair)
+            for n in range(5):
+                f.ball(-.091+.039*n,sign*(.103-.0013*(n-2)**2),1.726-.008*n,
+                       .045,.036,.041,LINEN if n%2 else BRASS)
+    if beard:
+        f.ball(.1,0,1.499,.119,.157,.112,hair)
+    if i in (1,5,8,11,14,17):
+        f.ball(-.097,0,1.739,.227,.24,.106,accent,pitch=-19)
+        f.ball(-.137,0,1.738,.165,.201,.124,coat)
+        f.ball(.052,-.094,1.721,.063,.059,.055,accent)
+        return
+    # Slashed velvet cap canted to the left, two ostrich plumes.
+    f.cyl(-.006,0,1.728,.276,.267,.069,coat,roll=6)
+    f.cyl(-.006,0,1.747,.289,.273,.027,accent,roll=6)
+    f.ball(-.038,.018,1.765,.397,.388,.135,coat,roll=11,pitch=-7)
+    f.ball(.097,-.101,1.747,.05,.044,.057,BRASS)
+    if i not in (4,6,15):
+        oval(f,(.07,-.106,1.763),(-.103,-.154,1.927),.034,LINEN,.039,1.72)
+        oval(f,(.07,-.106,1.763),(-.064,-.142,1.879),.028,accent,.038,1.35)
+
+
+def hands(f, start, end, cloth, accent, skin, sign, simple):
+    """The elbow, wrist and palm follow two individually posed arm segments."""
+    x,y,z=end
+    oval(f,start,end,.133,cloth,.067)
+    f.ball(*start,.148,.145,.137,cloth)
+    ax,ay,az=start
+    for t,col,size in ((.22,accent,.133),(.75,LINEN,.128)):
+        u=t+.122
+        f.rod((ax+(x-ax)*t,ay+(y-ay)*t,az+(z-az)*t),
+              (ax+(x-ax)*u,ay+(y-ay)*u,az+(z-az)*u),size,col)
+    f.ball(x,y,z,.112,.071,.109,skin,pitch=-21)
+    f.ball(x+.034,y-sign*.03,z+.019,.059,.038,.045,skin,pitch=-28)
+    if not simple:
+        for k in range(4):
+            f.ball(x+.045,y+sign*.005,z-.041+k*.021,.079-.009*abs(k-2),.042,.027,
+                   skin,pitch=-13)
+
+
 def person(f, i, coat, accent, skin, hair):
-    """Winter uniform, different work aprons and tools for each occupation."""
-    player = bool(f.tag)
-    boots, leather = '#34232a', '#5c3930'
+    """Doublets, velvet giorneas, gathered sleeves and embroidered gowns."""
+    player=bool(f.tag)
+    simple=i>=8
+    boots, leather='#36232a','#683e2e'
+    gown=i in (1,3,5,8,11,14,17)
     if not player:
-        # A square collision core approximates coat and shoulders. The sleeves,
-        # carried tools and shadow are strictly cosmetic.
-        f.box(0, 0, 1.05, .292, .338, .77, coat, solid=True)
-        f.cyl(0, 0, .019, .76, .77, .02, BASE)
-        f.cyl(0, 0, .033, .606, .606, .016, COPPER)
-    for sign, a, b in ((1, 'L', 'A'), (-1, 'R', 'B')):
-        leg = f.at(0 if player else .045*sign, .123*sign, tag=f.tag+':'+a if player else '')
-        leg.cyl(0, 0, .631, .222, .217, .54, INK)
-        leg.cyl(0, 0, .247, .213, .193, .383, boots)
-        leg.cyl(0, 0, .416, .236, .215, .071, leather)
-        leg.cyl(0, 0, .177, .239, .211, .045, accent)
-        leg.box(.058, 0, .113, .316, .204, .138, boots)
-        leg.box(.053, 0, .061, .337, .207, .049, INK)
-        leg.box(.203, 0, .131, .053, .196, .081, COPPER)
-        arm = f.at(0, .293*sign, tag=f.tag+':'+b if player else '')
-        arm.ball(0, 0, 1.37, .245, .197, .218, coat)
-        arm.rod((0, 0, 1.38), (-.046, .042*sign, 1.065), .186, coat)
-        arm.cyl(-.015, .012*sign, 1.297, .205, .197, .038, accent, pitch=8)
-        arm.rod((-.043, .042*sign, 1.098), (.118, .043*sign, .905), .171, coat)
-        arm.cyl(.103, .044*sign, .944, .177, .172, .074, FUR, pitch=-38)
-        arm.ball(.162, .044*sign, .869, .177, .139, .196, boots, pitch=-25)
-        arm.ball(.224, .013*sign, .907, .09, .093, .085, leather)
-
-    # Greatcoat, belt, bandolier, guard's badge.
-    f.cyl(0, 0, .821, .487, .566, .349, coat)
-    f.cyl(0, 0, .677, .497, .573, .05, accent)
-    f.cyl(0, 0, 1.212, .44, .533, .461, coat)
-    f.box(.218, 0, 1.222, .023, .024, .415, accent)
-    f.cyl(0, 0, 1.009, .471, .567, .1, leather)
-    f.box(.249, 0, 1.009, .032, .126, .083, BRASS)
-    f.box(.27, 0, 1.009, .017, .08, .045, boots)
-    f.box(.206, -.018, 1.23, .052, .069, .522, leather, roll=39)
-    f.box(.236, -.111, 1.341, .022, .075, .073, BRASS, roll=45)
-    f.box(.145, .215, .943, .134, .132, .194, leather)
-    f.box(.207, .215, .975, .028, .14, .08, OAK)
-    f.ball(.224, .219, .949, .025, .029, .029, BRASS)
-    for zz in (1.123, 1.191, 1.259, 1.327):
-        f.ball(.235, .036, zz, .022, .029, .03, BRASS)
-
-    # Deep hood, ear flaps, cheeks, breezeworn faces. The wardens are masked
-    # and carry glacier goggles while inhabitants have uncovered faces.
-    hood = player or i in (2, 4)
-    f.ball(-.085, 0, 1.545, .405, .485, .493, coat if hood else hair)
-    f.ball(.043, 0, 1.638, .32, .366, .394, hair)
-    f.ball(.096, 0, 1.613, .261, .322, .336, skin)
-    f.box(.213, 0, 1.581, .058, .051, .065, skin, pitch=-10)
-    for side in (-1, 1):
-        f.ball(.02, side*.164, 1.609, .091, .07, .118, skin if not hood else accent)
-        f.cyl(.028, side*.19, 1.618, .105, .105, .036, COPPER, roll=90)
-        f.ball(.218, side*.073, 1.594, .028, .078, .034, '#ba6151')
-        if player or i == 7:
-            f.cyl(.227, side*.078, 1.655, .143, .143, .063, BRASS, pitch=90)
-            f.cyl(.266, side*.078, 1.655, .117, .117, .033, '#1a3244', pitch=90)
-            f.box(.285, side*.078-.01, 1.669, .012, .061, .029, '#78c0d2', roll=38)
-        else:
-            f.ball(.221, side*.07, 1.639, .028, .044, .047, INK)
-            f.ball(.235, side*.069-.009, 1.647, .009, .013, .012, FUR)
-            f.box(.215, side*.073, 1.679, .025, .088, .017, hair, roll=8*side)
-    f.cyl(.025, 0, 1.463, .49, .514, .121, FUR)
-    f.cyl(.05, 0, 1.522, .458, .47, .102, accent, roll=5)
-    f.box(.217, .151, 1.345, .063, .108, .285, accent, roll=-9)
-    f.box(.224, .135, 1.225, .059, .119, .033, BRASS, roll=-9)
-    if player:
-        f.cyl(.055, 0, 1.565, .451, .429, .074, accent)
-        f.ball(-.042, 0, 1.729, .472, .493, .326, coat)
-        f.cyl(-.013, 0, 1.754, .525, .516, .072, FUR)
-        f.box(.255, 0, 1.757, .04, .069, .069, BRASS, roll=45)
-    else:
-        if i in (3, 4):
-            f.ball(.158, 0, 1.516, .216, .297, .22, hair)
-            f.ball(.147, 0, 1.558, .191, .271, .046, hair)
-        else:
-            f.box(.211, 0, 1.537, .03, .081, .013, '#83493e')
-        if i in (1, 3, 4):
-            f.cyl(-.025, 0, 1.842, .366, .404, .174 if i == 3 else .126, coat)
-            f.cyl(-.024, 0, 1.765, .473, .503, .117, FUR)
-            f.box(.218, 0, 1.775, .033, .087, .087, BRASS, roll=45)
-        else:
-            f.ball(-.034, 0, 1.752, .442, .438, .246, accent)
-            f.cyl(-.009, 0, 1.751, .449, .471, .08, coat)
-            f.box(.205, 0, 1.734, .182, .353, .031, leather, pitch=8)
-    if player or i in (4, 6):
-        # Pack with a lashed woollen blanket and a storm lamp.
-        f.box(-.262, 0, 1.186, .176, .369, .429, leather)
-        f.box(-.349, 0, 1.195, .066, .313, .323, OAK)
-        f.box(-.378, 0, 1.266, .05, .325, .149, accent)
-        f.box(-.41, 0, 1.218, .02, .067, .067, BRASS, roll=45)
-        f.cyl(-.312, 0, 1.444, .17, .17, .562, FUR, roll=90)
-        for yy in (-.157, .157):
-            f.cyl(-.312, yy, 1.444, .177, .177, .051, leather, roll=90)
-            f.box(-.391, yy, 1.183, .027, .041, .428, leather)
-        lantern(f.at(-.351, 0, .925), .074)
-    if player or i in (1, 3, 5, 7):
-        lantern(f.at(.164, .34, .664, tag=f.tag+':A' if player else ''))
-    if i == 2 and not player:
-        f.box(.239, 0, .851, .043, .35, .561, accent)
-        f.cyl(.165, .337, .75, .069, .069, .697, PINE)
-        f.box(.165, .337, .469, .386, .147, .164, STEEL)
-        f.box(.165, .337, .469, .142, .155, .181, IRON)
-    elif i == 5 and not player:
-        f.cyl(.174, -.335, .751, .106, .109, .569, COPPER)
-        for zz in (.52, 1.018):
-            f.cyl(.174, -.335, zz, .13, .131, .057, BRASS)
+        # The collision box sits inside the fitted bodice, clear of the face.
+        f.box(0,0,1.151,.159,.249,.434,coat,solid=True)
+    if gown:
+        f.cyl(0,0,.414,.451,.511,.591,coat)
+        f.ball(0,0,.674,.451,.51,.843,coat)
+        for n in range(16):
+            angle=22.5*n
+            g=f.at(yaw=angle)
+            oval(g,(.279,0,.093),(.127,0,1.105),.108,coat if n else accent,.064,1.218)
+        f.cyl(0,0,.126,.617,.625,.051,accent)
+        f.cyl(0,0,.178,.606,.614,.022,BRASS)
+        f.ball(.172,0,.083,.259,.128,.112,boots)
+    for sign,a,b in ((1,'L','A'),(-1,'R','B')):
+        if not gown:
+            leg=f.at(0 if player else .052*sign,.113*sign,0,
+                     yaw=sign*7,tag=f.tag+':'+a if player else '')
+            leg.ball(0,0,.742,.225,.208,.374,coat)
+            leg.cyl(.005,0,.61,.183,.188,.054,accent)
+            leg.ball(.017,0,.501,.149,.154,.323,INK,pitch=-4)
+            leg.ball(-.011,0,.308,.161,.154,.269,boots,pitch=6)
+            leg.cyl(.011,0,.217,.127,.139,.238,boots)
+            leg.cyl(.009,0,.421,.184,.17,.072,leather)
+            leg.cyl(.007,0,.159,.148,.15,.059,leather)
+            leg.ball(.06,0,.104,.298,.166,.137,boots,pitch=8)
+            leg.ball(.07,0,.067,.302,.17,.062,INK)
+            leg.ball(.129,0,.137,.057,.121,.044,COPPER)
+        arm=f.at(tag=f.tag+':'+b if player else '')
+        shoulder=(0,.197*sign,1.374)
+        elbow=(-.039,.274*sign,1.081)
+        wrist=(.121,.277*sign,.858)
+        if i in (1,5,8,11,13,15,17) and sign<0:
+            elbow=(.035,-.278,1.104)
+            wrist=(.287,-.173,1.236 if i!=1 else 1.153)
+        elif i in (2,6,9,10,12,16) and sign>0:
+            elbow=(.029,.267,1.101)
+            wrist=(.267,.243,1.321)
+        elif i in (3,4,7,10,12,14):
+            elbow=(-.028,sign*.249,1.115)
+            wrist=(.167,sign*.189,.997)
+        arm.ball(*shoulder,.197,.178,.226,coat,roll=sign*17)
+        oval(arm,shoulder,elbow,.154,coat,.112,1.108)
+        for offset in (-.077,.077):
+            oval(arm,(.017+offset,.219*sign,1.439),
+                 (offset,.254*sign,1.218),.033,accent,.017,1.13)
+        arm.cyl(0,.236*sign,1.225,.181,.171,.053,accent,roll=sign*11)
+        hands(arm,elbow,wrist,coat,accent,skin,sign,simple)
+        if sign>0 and (player or i==7):
+            lamp=arm.at(*wrist)
+            lantern(lamp.at(0,0,-.217),.088)
+            lamp.cyl(0,0,-.04,.022,.022,.096,BRASS)
+        if sign<0 and i in (1,3,8,13,15):
+            book=arm.at(*wrist,yaw=11)
+            book.box(.053,.096,-.039,.074,.227,.311,LINEN,pitch=17)
+            for side in (-1,1):
+                book.box(.053+.04*side,.096,-.039-.012*side,.016,.236,.333,leather,pitch=17)
+            book.box(.043,.219,-.04,.108,.028,.32,leather,pitch=17)
+            book.box(.119,.082,-.042,.014,.079,.079,BRASS,pitch=17,roll=45)
+        if sign<0 and i==2:
+            arm.cyl(.145,-.277,.748,.039,.039,.491,PINE)
+            arm.box(.145,-.277,.499,.247,.091,.104,IRON)
+            arm.box(.145,-.277,.499,.084,.106,.118,STEEL)
+        if sign<0 and i==5:
+            arm.cyl(.316,-.179,1.143,.081,.081,.363,COPPER,pitch=19)
+            arm.cyl(.371,-.179,1.314,.093,.093,.059,BRASS,pitch=19)
+        if sign>0 and i in (8,9,10,11,12,16):
+            arm.ball(wrist[0]+.086,wrist[1],wrist[2]+.059,.147,.136,.13,
+                     RED if i%2 else '#e88828')
+    # Tailored silhouettes: encased hips, wasp waist, raised shoulders.
+    f.ball(-.017,0,.915,.39,.437,.406,coat)
+    f.ball(0,0,1.175,.324,.369,.554,coat)
+    f.ball(0,0,1.328,.345,.478,.307,coat)
+    f.cyl(0,0,1.068,.363,.393,.08,leather)
+    f.cyl(0,0,1.103,.366,.395,.017,accent)
+    f.box(.182,0,1.068,.039,.096,.062,BRASS)
+    f.box(.204,0,1.068,.024,.051,.036,leather)
+    f.cyl(0,0,1.471,.152,.162,.163,skin)
+    f.ball(-.015,0,1.44,.286,.381,.122,LINEN)
+    f.ball(.117,0,1.391,.136,.177,.154,LINEN,pitch=-45)
+    f.ball(.176,0,1.293,.037,.193,.344,accent)
+    for sign in (-1,1):
+        oval(f,(.125,.147*sign,1.414),(.174,0,1.245),.024,BRASS,.015)
+        oval(f,(.152,.119*sign,1.367),(.153,.07*sign,1.099),.027,accent,.031)
+    for zz in (1.144,1.194,1.244):
+        f.ball(.19,0,zz,.021,.027,.026,BRASS)
+    f.ball(.196,0,1.286,.038,.062,.067,BRASS)
+    f.ball(.212,0,1.287,.027,.042,.044,TEAL)
+    if i==2:
+        f.ball(.155,0,.929,.136,.337,.683,leather)
+        f.ball(.166,0,1.234,.091,.236,.322,leather)
+    if player or i in (4,6):
+        f.box(-.213,0,1.152,.131,.288,.371,leather)
+        f.ball(-.276,0,1.207,.11,.29,.25,OAK)
+        f.box(-.316,0,1.152,.037,.063,.068,BRASS)
+        f.cyl(-.244,0,1.373,.117,.117,.437,LINEN,roll=90)
+        for side in (-1,1):
+            f.cyl(-.244,.121*side,1.373,.126,.126,.044,leather,roll=90)
+            oval(f,(-.214,.121*side,1.353),(.077,.156*side,1.428),.066,leather,.023)
+    face(f.at(yaw=(i%3-1)*5),i,skin,hair,coat,accent,simple)
 
 
 def characters(s):
     for i, (_, x, y, coat, accent, skin, hair, yaw) in enumerate(PEOPLE, 1):
-        person(Frame(s, x, y, yaw=yaw), i, coat, accent, skin, hair)
-    for i, coat, accent in ((0, RED, '#e56139'), (1, TEAL, '#58bdd4')):
-        person(Frame(s, tag='p'+str(i)), 0, coat, accent, '#5d4137', '#36272c')
+        person(Frame(s,x,y,yaw=yaw),i,coat,accent,skin,hair)
+    for i, coat, accent, skin, hair in ((0,'#bb432d','#ecb53c','#9c6048','#31211d'),
+                                       (1,'#185f68','#69bfc3','#e5a476','#613729')):
+        person(Frame(s,tag='p'+str(i)),0,coat,accent,skin,hair)
+    # Sellers, customers, neighbours, wine merchants and the artist's patrons.
+    for n,(x,y,yaw,coat,accent) in enumerate((
+        (-14,-33,84,'#526139','#e49b36'),(-14,-31,-97,'#ae363c','#aa8150'),
+        (14,-33,91,'#724f34','#d39757'),(14,-31,-84,'#c94632','#83b0ac'),
+        (18,-7,6,'#38538a','#ca7939'),(20,-7,176,'#a04165','#c98936'),
+        (-36,35,88,'#55714e','#df9e52'),(-36,37,-86,'#5d324d','#ac634f'),
+        (40,32,8,'#bc713d','#995234'),(42,32,173,'#0c7168','#d4af50'))):
+        skin=('#de9b6a','#9c6048','#bf7950','#ebaa73')[n%4]
+        hair=('#39241d','#60341f','#92512c','#e2cfbe','#311d18')[n%5]
+        person(Frame(s,x,y,yaw=yaw),8+n,coat,accent,skin,hair)
 
 
 def status(f, bit, slot=0, r=.125):
@@ -258,7 +354,7 @@ def console(f, paint, color, n=0):
         f.cyl(.30*sign, 0, 1.20, .104, .104, .175, COPPER, roll=14)
         f.ball(.30*sign, -.022, 1.29, .141, .141, .127, color, glow=.21)
     for k in range(n):
-        f.cyl(.117*(k-(n-1)*.5), -.256, 1.087, .052, .052, .034, FUR, roll=14, glow=.31)
+        f.cyl(.117*(k-(n-1)*.5), -.256, 1.087, .052, .052, .034, LINEN, roll=14, glow=.31)
 
 
 def cabinet(f, bit, half):
@@ -269,7 +365,7 @@ def cabinet(f, bit, half):
     f.box(0, 0, .473, 2*half+.46, 1.122, .152, CARVED)
     f.box(0, 0, 3.59, 2*half+.61, 1.071, .171, COPPER)
     f.box(0, 0, 3.688, 2*half+.72, 1.145, .121, BLUE)
-    f.box(0, 0, 3.804, 2*half+.78, 1.21, .135, SNOW)
+    f.box(0, 0, 3.804, 2*half+.78, 1.21, .135, TILE)
     f.cyl(0, -.56, 3.663, 1.057, 1.057, .193, BLUE, roll=90)
     f.cyl(0, -.674, 3.663, .93, .93, .061, BRASS, roll=90)
     f.cyl(0, -.709, 3.663, .85, .85, .064, INK, roll=90)
@@ -345,7 +441,7 @@ def scales(s):
                 f.box(side*3.391, -.884, z-.127, .063, .023, .136, BRASS)
         for pos in range(-3, 4):
             p = f.at(pos*.933, -.718, z)
-            p.box(0, -.136, -.313, .03, .02, .114, FUR)
+            p.box(0, -.136, -.313, .03, .02, .114, LINEN)
             if pos == 0:
                 p.box(0, .198, .071, .086, .022, .531, TEAL)
             for k in range(abs(pos)):
@@ -367,7 +463,7 @@ def bells(s):
         f = Frame(s, x, y)
         f.box(0, 0, .297, 2.273, 1.18, .594, BASE, solid=True)
         f.box(0, 0, .602, 2.304, 1.234, .156, STONE)
-        f.box(0, 0, .694, 2.368, 1.26, .081, SNOW)
+        f.box(0, 0, .694, 2.368, 1.26, .081, CARVED)
         f.box(0, -.622, .317, 1.329, .083, .343, INK)
         for n in range(i+1):
             f.box((n-i/2)*.208, -.681, .313, .082, .041, .186, GILT, glow=.33)
@@ -381,7 +477,7 @@ def bells(s):
             p.cyl(0, -.211, height-.338, .156, .156, .09, BRASS, roll=90)
             p.box(-.226*side, 0, height-.541, .151, .204, .712, OAK, pitch=-side*39)
             p.box(-.481*side, 0, height+.493, .162, 1.048, 1.464, BLUE, pitch=-side*65)
-            p.box(-.526*side, 0, height+.589, .094, 1.122, 1.526, SNOW, pitch=-side*65)
+            p.box(-.526*side, 0, height+.589, .094, 1.122, 1.526, TILE, pitch=-side*65)
         f.box(0, 0, height, 2.347, .531, .251, OAK)
         f.box(0, 0, height+.219, 2.562, .982, .158, BEAM)
         f.cone(0, 0, height+.985, .236, .236, .68, BRASS)
@@ -401,7 +497,7 @@ def bells(s):
         f.cyl(0, 0, 1.349, 2.042*r, 2.042*r, .065, GILT, glow=.99, tag=f'R3:{21+i}')
         f.rod((0, -.523, .802), (0, -.679, 1.166), .057, OAK)
         f.cyl(0, -.657, 1.18, .14, .14, .418, COPPER, pitch=90)
-        f.cyl(0, -.657, 1.18, .149, .149, .272, FUR, pitch=90)
+        f.cyl(0, -.657, 1.18, .149, .149, .272, LINEN, pitch=90)
         f.light(0, -1, 1.73, 3.6, .66)
 
 
@@ -452,7 +548,7 @@ def effigy(f, i, color):
         for k in range(3):
             diameter = .761-.139*k
             f.cone(0, 0, .366+.19*k, diameter, diameter, .467, color)
-            f.cone(0, 0, .479+.19*k, diameter*.673, diameter*.673, .322, SNOW)
+            f.cone(0, 0, .479+.19*k, diameter*.673, diameter*.673, .322, '#6ca267')
     elif i == 1:
         f.cyl(0, 0, .289, .361, .361, .582, color)
         f.cone(0, 0, .731, .567, .567, .361, RED)
@@ -460,7 +556,7 @@ def effigy(f, i, color):
         for angle in (37, 127, 217, 307):
             sn, cs = sin(radians(angle)), cos(radians(angle))
             f.box(.21*sn, -.272, .529+.21*cs, .043, .057, .431, BRASS, pitch=angle)
-            f.box(.337*sn, -.303, .529+.337*cs, .115, .044, .219, FUR, pitch=angle)
+            f.box(.337*sn, -.303, .529+.337*cs, .115, .044, .219, LINEN, pitch=angle)
         f.cyl(0, -.327, .529, .125, .125, .111, COPPER, roll=90)
     elif i == 2:
         f.ball(0, 0, .226, .437, .347, .446, color)
@@ -468,12 +564,12 @@ def effigy(f, i, color):
         for side in (-1, 1):
             f.cone(side*.218, .0, .733, .214, .196, .426, color, pitch=side*17)
             f.cone(side*.228, -.053, .755, .116, .122, .305, INK, pitch=side*17)
-            f.ball(side*.137, -.199, .406, .36, .185, .164, FUR, roll=0, pitch=side*-18)
+            f.ball(side*.137, -.199, .406, .36, .185, .164, LINEN, roll=0, pitch=side*-18)
             f.ball(side*.123, -.251, .538, .079, .059, .097, INK)
-        f.ball(0, -.261, .388, .218, .281, .136, FUR)
+        f.ball(0, -.261, .388, .218, .281, .136, LINEN)
         f.ball(0, -.383, .421, .126, .084, .083, INK)
         f.ball(-.211, .157, .254, .242, .379, .616, color, pitch=-42)
-        f.ball(-.428, .157, .477, .228, .25, .264, FUR, pitch=-42)
+        f.ball(-.428, .157, .477, .228, .25, .264, LINEN, pitch=-42)
     elif i == 3:
         f.cyl(0, 0, .166, .088, .088, .337, BRASS)
         f.ball(0, 0, .501, .527, .287, .527, color, glow=.67)
@@ -485,7 +581,7 @@ def effigy(f, i, color):
             sn, cs = sin(k*.7853981634), cos(k*.7853981634)
             size = .401 if k%2 else .556
             f.cone(size*.41*sn, 0, .502+size*.41*cs, .244, .157, size,
-                   color if k%2 else SNOW, pitch=k*45, glow=.35)
+                   color if k%2 else LINEN, pitch=k*45, glow=.35)
         f.ball(0, 0, .502, .241, .251, .241, GILT, glow=.66)
     elif i == 5:
         f.box(0, 0, .102, .618, .176, .144, BEAM)
@@ -538,7 +634,7 @@ def dispatch(s):
         post.cyl(0, 0, 1.294, .812, .812, .136, LIGHT, glow=.67, tag=f'N2:{1<<i}')
         post.cyl(0, 0, 1.294, .812, .812, .136, LIT, glow=1.39, tag=f'B2:{1<<i}')
         post.cyl(0, 0, 1.399, .956, .956, .101, BRASS)
-        post.cyl(0, 0, 1.468, .873, .873, .067, SNOW)
+        post.cyl(0, 0, 1.468, .873, .873, .067, CARVED)
         for k in range(4):
             a = post.at(yaw=k*90)
             a.box(0, -.322, .68, .23, .051, .23, paint, pitch=45)
@@ -588,7 +684,7 @@ def passenger(p, n):
     p.cyl(0, 0, 1.154, .451, .419, .619, coat)
     p.ball(0, 0, 1.411, .564, .399, .311, coat)
     p.ball(0, -.032, 1.661, .317, .311, .377, skin)
-    p.cyl(0, -.033, 1.52, .373, .391, .145, FUR)
+    p.cyl(0, -.033, 1.52, .373, .391, .145, LINEN)
     p.ball(0, -.019, 1.773, .364, .369, .22, hat)
     p.cyl(0, -.03, 1.746, .381, .385, .073, hat)
     for sign in (-1, 1):
@@ -600,7 +696,7 @@ def cabin(f, car):
     f.box(0, 0, .147, 2.736, 2.936, .201, INK)
     f.box(0, 0, .256, 2.791, 3.003, .087, PINE)
     f.box(0, 0, 2.464, 2.941, 3.192, .148, BLUE)
-    f.box(0, 0, 2.604, 2.811, 3.03, .163, SNOW)
+    f.box(0, 0, 2.604, 2.811, 3.03, .163, TILE)
     for row in range(3):
         for col in range(3):
             n = car*9+row*3+col
@@ -644,7 +740,7 @@ def railway(s):
     # Cable pitch is 0.12, matching the animated descent in both clients.
     s.box(0, 47.31, .487, 12.289, 5.687, .974, BASE, solid=True)
     s.box(0, 47.31, .965, 12.367, 5.778, .086, BEAM)
-    s.box(0, 47.31, 1.002, 12.431, 5.822, .062, SNOW)
+    s.box(0, 47.31, 1.002, 12.431, 5.822, .062, OAK)
     s.box(0, 54.042, .637, 11.723, 7.928, 1.274, IRON, solid=True)
     for j in range(-8, 9):
         s.box(j*.712, 44.443, .485, .665, .121, .782, STONE if j%2 else BASE)
@@ -667,7 +763,7 @@ def railway(s):
         foot = 0 if y<58 else -13
         p.box(0, 0, h+.732, 15.951, .639, .582, BEAM)
         p.box(0, 0, h+1.047, 16.127, .667, .148, COPPER)
-        p.box(0, 0, h+1.183, 16.239, .731, .153, SNOW)
+        p.box(0, 0, h+1.183, 16.239, .731, .153, OAK)
         for side in (-1, 1):
             x = 7.302*side
             p.box(x, 0, (h+foot)*.5, .694, .783, h-foot+1.216, BEAM, solid=y<58)

@@ -198,7 +198,7 @@ const viewFragment = `
     vec3 ray = delta/dist;
     vec3 n = normalize(normalW);
     vec4 grit = texture2D(patina,tiled*.28);
-    float type = finish.y;
+    float type = floor(finish.y+.5);
     vec3 tex = scanned ? grain(type,tiled) : vec3(1.);
     float grey = dot(tex,vec3(.3,.55,.15));
     // Restore the relief of brickwork, patinated doors and worn cobbles
@@ -209,16 +209,17 @@ const viewFragment = `
     vec3 bitangent = cross(n,dx);
     float area = max(.000001,abs(dot(tangent,dx)));
     float height = grey + grit.a*.11;
-    float relief = type==3. ? .046 : type==1. ? .027 : type==5. ? .047 : .009;
+    float relief = type==3. ? .0034 : type==1. ? .007 : type==5. ? .014 : .0031;
+    relief *= 1.-smoothstep(2.,15.,dist)*.9;
     vec3 bump = (dFdx(height)*tangent+dFdy(height)*bitangent);
     n = normalize(n-clamp(bump*relief/area,vec3(-.55),vec3(.55)));
     float facing = max(0.,dot(n,-ray));
     float direct = max(0.,dot(n,sunDir));
     float light = sunlight(max(0.,dot(normalW,sunDir)));
     float sky = .5+.5*n.z;
-    vec3 ambient = mix(vec3(.534,.374,.279),vec3(.56,.698,.861),sky);
+    vec3 ambient = mix(vec3(.571,.441,.337),vec3(.55,.672,.805),sky);
     ambient += vec3(.069,.055,.065)*max(0.,-n.y);
-    vec3 sunlightColor = vec3(.974,.665,.344);
+    vec3 sunlightColor = vec3(.773,.563,.341);
     vec3 illumination = ambient + sqrt(direct)*light*sunlightColor;
     vec4 pool = texture2D(lightMap, world.xy/160.+.5);
     float ground = 1.-smoothstep(0.,1.45,world.z);
@@ -234,7 +235,7 @@ const viewFragment = `
     float sheen = 0.;
     vec3 halfRay = normalize(sunDir-ray);
     if(type==4.) sheen = .61*pow(max(0.,dot(n,halfRay)),13.)+.21*pow(1.-facing,3.);
-    if(type==3.) sheen = .21*pow(max(0.,dot(n,halfRay)),21.)*light;
+    if(type==3.) sheen = .115*pow(max(0.,dot(n,halfRay)),17.)*light;
     if(type==8.) {
       vec2 ripple = vec2(sin(clock*1.4+world.y),sin(clock*.8+world.x))*.14;
       float distortion = texture2D(patina,world.xy*.097+ripple).x;
@@ -252,12 +253,12 @@ const viewFragment = `
     float glow = finish.x;
     shaded = mix(shaded,base*1.26+vec3(.23,.056,.0)*glow,min(1.,glow*flicker));
     vec3 mist = mix(vec3(.545,.594,.674),horizon(ray),smoothstep(4.,136.,dist));
-    float air = max(0.,dist-3.)*.0054;
-    float fog = min(.91,1.-exp(-air*(.57+air*.46)));
+    float air = max(0.,dist-3.)*.00503;
+    float fog = min(.91,1.-exp(-air*(.56+air*.39)));
     float rim = pow(max(0.,dot(ray,sunDir)),8.);
-    mist += vec3(.81,.404,.072)*rim;
+    mist += vec3(.59,.297,.11)*rim;
     vec3 color = mix(shaded,mist,fog);
-    color += vec3(.271,.146,.033)*rim*(.24+smoothstep(5.,86.,dist));
+    color += vec3(.234,.15,.063)*rim*(.24+smoothstep(5.,86.,dist));
     // Smooth shoulder for sunlit limestone, gilded wood and braziers.
     color = min(color,.80)+.2*(1.-exp(-max(color-.80,0.)*5.));
     gl_FragColor = vec4(color,1.);
@@ -282,7 +283,7 @@ function skyDome(uniforms) {
       void main() {
         vec3 d = normalize(look);
         float up = max(.0,d.z);
-        vec3 sky=mix(horizon(d),vec3(.247,.568,.802),smoothstep(-.03,.57,up));
+        vec3 sky=mix(horizon(d),vec3(.228,.523,.792),smoothstep(-.03,.57,up));
         sky=mix(sky,vec3(.086,.286,.526),smoothstep(.32,.99,up));
         float angle = length(d-sunDir);
         vec2 st = d.xy/(.12+up)*.141+clock*vec2(-.00097,.00043);
@@ -290,13 +291,13 @@ function skyDome(uniforms) {
         float clouds = texture2D(patina,st+warp).r
                       + .44*texture2D(patina,st*2.94+warp).r
                       + .19*texture2D(patina,st*9.49).r;
-        float body = smoothstep(.83,1.14,clouds)*smoothstep(.06,.29,up);
+        float body = smoothstep(.76,1.14,clouds)*smoothstep(.06,.26,up);
         float edge = smoothstep(.79,1.01,clouds)-smoothstep(1.,1.42,clouds);
         vec3 cloud = mix(vec3(.81,.802,.776),vec3(1.,.911,.779),edge);
         sky=mix(sky,cloud,body*.95);
-        sky += vec3(.86,.486,.154)*exp(-angle*2.97);
-        sky += vec3(.91,.657,.346)*exp(-angle*13.6);
-        sky += vec3(.6,.61,.54)*(1.-smoothstep(.023,.028,angle));
+        sky += vec3(.56,.288,.084)*exp(-angle*3.2);
+        sky += vec3(.731,.576,.261)*exp(-angle*16.9);
+        sky += vec3(.63,.61,.731)*(1.-smoothstep(.029,.032,angle));
         gl_FragColor=vec4(sky,1.);
       }
     `
@@ -318,7 +319,7 @@ function valley(uniforms,small) {
     x*=x*(3-2*x);y*=y*(3-2*y);
     return (hash(a,b)*(1-x)+hash(a+1,b)*x)*(1-y)+(hash(a,b+1)*(1-x)+hash(a+1,b+1)*x)*y;
   }
-  const count=small?246:576, levels=small?32:60;
+  const count=small?380:650, levels=small?42:80;
   const vertices=[],index=[];
   for(let j=0;j<=levels;j++) {
     const v=j/levels, radius=89+485*v;
@@ -332,8 +333,8 @@ function valley(uniforms,small) {
         const ridge = 1-Math.abs(noise(x*f/144+9,y*f/138+11)-.5)*2;
         height+= ridge/Math.pow(f,.91);
       }
-      const z=-42+Math.min(v*7,1)*18+(height-.55)*(.56+Math.sin(v*8)*.34)*(165*v+27)
-             +v*99+Math.max(0,v-.48)*height*87;
+      const z=-52+Math.min(v*7,1)*18+(height-.55)*(.56+Math.sin(v*8)*.34)*(83*v+28)
+             +v*69+Math.max(0,v-.48)*height*48;
       vertices.push(x,y,z);
       if(j<levels) {
         const a=j*count+k,b=j*count+k1;
@@ -375,9 +376,9 @@ function valley(uniforms,small) {
         vec3 color=mix(trees,rock,smoothstep(48.,112.,peak));
         color=mix(color,vec3(.968,.917,.826),smoothstep(130.,159.,peak)*smoothstep(.41,.87,n.z));
         color *= (.75+grain*.36)*mix(vec3(.372,.523,.683),vec3(1.53,1.27,.83),max(0.,direct));
-        float haze = min(.925,1.-exp(-dist*(.0042-max(0.,ray.z)*.0031)));
+        float haze = min(.91,1.-exp(-dist*(.0032-max(0.,ray.z)*.0029)));
         vec3 fog=mix(vec3(.505,.638,.772),horizon(ray),smoothstep(139.,575.,dist));
-        gl_FragColor=vec4(mix(color,fog,haze)+vec3(.42,.212,.034)*pow(max(0.,dot(ray,sunDir)),8.),1.);
+        gl_FragColor=vec4(mix(color,fog,haze)+vec3(.29,.131,.042)*pow(max(0.,dot(ray,sunDir)),8.),1.);
       }
     `
   });
@@ -523,7 +524,7 @@ function geometryFor(shape) {
   let base;
   if(shape==='cyl') base = new T.CylinderGeometry(.5,.5,1,12);
   else if(shape==='cone') base = new T.ConeGeometry(.5,1,10);
-  else base = new T.SphereGeometry(.5,10,7);
+  else return new T.SphereGeometry(.5,10,7).rotateX(Math.PI/2);
   const flat=base.rotateX(Math.PI/2).toNonIndexed();
   flat.computeVertexNormals();
   return flat;
@@ -677,6 +678,137 @@ function captureSun(renderer,scene,uniforms) {
   return target;
 }
 
+// Shade contacts using opposing depth samples. Opposite pairs cancel the
+// first-order slope of the plaza and keep wide flat surfaces clean.
+function filmPass(renderer,camera) {
+  const frame=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false});
+  frame.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
+  const screen=new T.Scene();
+  const pixel=new T.Vector2(1,1);
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    uniforms:{
+      clip:{value:new T.Vector2(camera.near,camera.far)},
+      px:{value:pixel}, picture:{value:frame.texture}, depth:{value:frame.depthTexture}
+    },
+    depthTest:false,depthWrite:false,
+    vertexShader:`varying vec2 st; void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`
+      uniform sampler2D picture,depth;
+      uniform vec2 clip,px;
+      varying vec2 st;
+      float depthAt(vec2 uv) {
+        float sampleZ=texture2D(depth,uv).r;
+        return clip.x/(1.-sampleZ*(1.-clip.x/clip.y));
+      }
+      float cavity(float z,vec2 offset,float radius){
+        vec2 pair=z-vec2(depthAt(st+offset),depthAt(st-offset));
+        vec2 v=pair/radius;
+        v=clamp(v*4.,-.8,1.)*(1.-smoothstep(.28,1.14,abs(v)));
+        return clamp(v.x+v.y,0.,1.);
+      }
+      float grey(vec3 c){return dot(c,vec3(.26,.59,.15));}
+      void main(){
+        float z=depthAt(st);
+        vec3 c=texture2D(picture,st).rgb;
+        vec3 a=texture2D(picture,st+vec2(px.x,0.)).rgb;
+        vec3 b=texture2D(picture,st-vec2(px.x,0.)).rgb;
+        vec3 u=texture2D(picture,st+vec2(0.,px.y)).rgb;
+        vec3 v=texture2D(picture,st-vec2(0.,px.y)).rgb;
+        float contrast=abs(grey(a-b))+abs(grey(u-v));
+        c=mix(c,(c*3.+a+b+u+v)/7.,.19+.66*smoothstep(.065,.42,contrast));
+        float radius=.58+z*.015;
+        vec2 d=px*clamp(.093/(px.y*z),1.18,36.);
+        float ao = cavity(z,d*vec2(.51,.07),radius)
+                  +cavity(z,d*vec2(-.03,.49),radius)
+                  +cavity(z,d*vec2(.81,.73),radius*1.4)
+                  +cavity(z,d*vec2(.69,-.78),radius*1.4);
+        c*=1.-.106*ao*(1.-smoothstep(36.,132.,z));
+        // Warm highlights spill onto neighbouring pixels.
+        vec3 bloom=vec3(0.);
+        for(int i=0;i<6;i++){
+          float angle=float(i)*2.4;
+          vec2 delta=px*vec2(sin(angle),cos(angle))*(2.3+float(i)*1.12);
+          bloom+=max(vec3(0.),texture2D(picture,st+delta).rgb-.76);
+        }
+        c+=bloom*.091;
+        vec2 lens=st-.5;
+        c=(c-.46)*1.085+.46;
+        c*=1.019-.54*dot(lens,lens);
+        c=mix(vec3(grey(c)),c,1.105);
+        gl_FragColor=vec4(c,1.);
+      }
+    `
+  }));
+  quad.frustumCulled=false;
+  screen.add(quad);
+  return {
+    draw(scene){
+      renderer.setRenderTarget(frame);
+      renderer.render(scene,camera);
+      renderer.setRenderTarget(null);
+      renderer.render(screen,camera);
+    },
+    resize(w,h){
+      frame.setSize(w,h);
+      pixel.set(1/w,1/h);
+    },
+    dispose(){
+      frame.dispose();
+      quad.material.dispose();
+      quad.geometry.dispose();
+    }
+  };
+}
+
+// Individual leaves add irregular silhouettes to the cypresses and lemon
+// trees without changing the collision shapes shared by the two builds.
+function foliage(rows,uniforms,small) {
+  const rand=randomSource(6813), points=[],colors=[];
+  const q=new T.Quaternion(), p=new T.Vector3(), n=new T.Vector3(), s=new T.Vector3();
+  for(const [kind,x,y,z,w,d,h,hex,rz,ry,rx,,,,] of rows){
+    if(kind!=='ball' || Math.max(Math.abs(x),Math.abs(y))>68 || !['#254536','#507542','#98a15b'].includes(hex))continue;
+    const count=Math.ceil(Math.min(510,26+94*h*w)*(small?.46:1));
+    const c=rgba(hex);
+    q.setFromEuler(new T.Euler(rx*radians,ry*radians,rz*radians,'ZYX'));
+    for(let j=0;j<count;j++){
+      const a=j*2.39996,b=1-2*(j+.5)/count,r=Math.sqrt(1-b*b);
+      n.set(r*Math.cos(a),r*Math.sin(a),b);
+      p.set(n.x*w*.49,n.y*d*.49,n.z*h*.49).applyQuaternion(q);
+      p.x+=x;p.y+=y;p.z+=z;
+      n.applyQuaternion(q);
+      const len=(.047+.087*rand())*Math.min(1.21,.47+h*.28);
+      const green=.47+Math.max(0,n.dot(sun))*.68+.33*rand()+.21*b;
+      const extent=.41*len;
+      s.set(Math.sin(a)*extent,-Math.cos(a)*extent,(rand()-.5)*extent);
+      points.push(p.x-s.x,p.y-s.y,p.z-s.z,
+                  p.x+s.x,p.y+s.y,p.z+s.z,
+                  p.x+n.x*len,p.y+n.y*len,p.z+n.z*len+len*.51);
+      colors.push(c[0]*green,c[1]*green,c[2]*green,c[0]*green,c[1]*green,c[2]*green,
+                  c[0]*green+.108,c[1]*green+.13,c[2]*green+.014);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  geo.setAttribute('leaf',new T.Float32BufferAttribute(colors,3));
+  return new T.Mesh(geo,new T.ShaderMaterial({
+    uniforms,side:T.DoubleSide,
+    vertexShader:`
+      uniform float clock;
+      attribute vec3 leaf;
+      varying vec3 tint;
+      void main(){
+        vec3 p=position;
+        p.x+=.035*sin(.75*clock+p.y*.84+p.z*2.);
+        p.z+=.011*cos(2.*clock+p.x*4.);
+        float d=length(p-cameraPosition);
+        tint=mix(leaf,vec3(.642,.609,.522),smoothstep(10.,170.,d)*.77);
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }
+    `,
+    fragmentShader:`varying vec3 tint; void main(){gl_FragColor=vec4(tint,1.);}`
+  }));
+}
+
 export function createView(canvas,world) {
   const renderer = new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
   const gl=renderer.getContext(), debug=gl.getExtension('WEBGL_debug_renderer_info');
@@ -724,6 +856,8 @@ export function createView(canvas,world) {
   }
   const shade = captureSun(renderer,surfaces,uniforms);
   scene.add(surfaces,swifts(uniforms),valley(uniforms,software),skyDome(uniforms),pollen(uniforms,software?360:670),lanternBlooms(world,uniforms));
+  scene.add(foliage(world,uniforms,software));
+  const film=filmPass(renderer,camera);
   const poseActor = actorRenderer();
   const origin = new T.Matrix4(), lift = new T.Matrix4();
   const devices = new Map(),cars=new Map([['car',lift]]);
@@ -755,7 +889,7 @@ export function createView(canvas,world) {
     uniforms.clock.value=time;
     camera.position.set(eye.x,eye.y,eye.z);
     camera.rotation.set(Math.PI/2+eye.pitch,0,eye.yaw-Math.PI/2,'ZXY');
-    renderer.render(scene,camera);
+    film.draw(scene);
   }
   function resize() {
     const width=canvas.clientWidth||window.innerWidth,height=canvas.clientHeight||window.innerHeight;
@@ -766,6 +900,7 @@ export function createView(canvas,world) {
     const realHeight = Math.max(1,Math.floor(height*dpr));
     renderer.setSize(Math.max(1,Math.floor(width*dpr)),realHeight,false);
     uniforms.pixels.value=realHeight;
+    film.resize(renderer.domElement.width,renderer.domElement.height);
   }
   function dispose() {
     scene.traverse(obj=>{if(obj.geometry) obj.geometry.dispose(); if(obj.material) obj.material.dispose(); if(obj.isInstancedMesh)obj.dispose();});
@@ -773,6 +908,7 @@ export function createView(canvas,world) {
     shade.dispose();
     uniforms.patina.value.dispose();
     uniforms.lightMap.value.dispose();
+    film.dispose();
     renderer.dispose();
   }
   resize();

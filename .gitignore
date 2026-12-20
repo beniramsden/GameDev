@@ -14,6 +14,6 @@ __pycache__/
 *.xcodeproj/
 *.xcworkspace/
 *.log
-/Content/Frostwake/*.uasset
+/Content/Frostwake/**/*.uasset
 /Frostwake.html
 /test-results/

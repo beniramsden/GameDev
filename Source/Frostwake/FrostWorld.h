@@ -41,7 +41,7 @@ public:
 
 private:
     void AddSky();
-    void AddSnow();
+    void AddPetals();
 
     struct FCondition
     {
@@ -56,10 +56,10 @@ private:
     TObjectPtr<USceneComponent> Cars;
 
     UPROPERTY(Transient)
-    TObjectPtr<UInstancedStaticMeshComponent> Snow;
+    TObjectPtr<UInstancedStaticMeshComponent> Petals;
 
-    TArray<FVector> SnowSeeds;
-    TArray<FTransform> SnowTransforms;
+    TArray<FVector> PetalSeeds;
+    TArray<FTransform> PetalTransforms;
     float CarProgress = 0.f;
     float CarTarget = 0.f;
 };

@@ -1,10 +1,16 @@
-"""Create Frostwake's surface shader in Unreal Editor 5.5 before packaging.
+"""Create Vespera's surface shader in Unreal Editor 5.5 before packaging.
 
 Run with -run=pythonscript -script=<absolute path to this file>. The source
-project stays text-only. This script owns /Game/Frostwake/M_Frostwake and
+project keeps the texture sources in Web/textures. This script owns /Game/Frostwake/M_Frostwake and
 rebuilds the graph on every run so a clean checkout and a rebuild agree.
 """
+from pathlib import Path
+import sys
+
 import unreal as ue
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from surfaces import surface_color
 
 FOLDER = "/Game/Frostwake"
 NAME = "M_Frostwake"
@@ -62,7 +68,7 @@ def make_material():
     link(variation, tone, "B")
     link(grain, tone, "Alpha")
     albedo = node(ue.MaterialExpressionMultiply, -340, -390)
-    link(color, albedo, "A")
+    link(surface_color(color, node, link), albedo, "A")
     link(tone, albedo, "B")
     output(albedo, ue.MaterialProperty.MP_BASE_COLOR)
     roughness = node(

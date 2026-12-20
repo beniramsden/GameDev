@@ -1,4 +1,7 @@
-# Frostwake
-A first-person rescue for two friends in a snowbound castle. The last three gondolas are hanging over the pass. Mend the steam lines, piece together the all-clear, trim the ballast, align the sighting instruments and run the signal circuit. Then bring everyone home.
+# Frostwake · The Last Crossing
 
-Targeting Unreal Engine 5.5 on Windows with a player-hosted listen server. The companion web build shares the authored scene and the C++ rules.
+Vespera. Three cable cars over the gorge, twenty-six names on the manifest and twenty-seven voices calling back. As the town’s last two wardens, discover who ordered the third car cut loose and bring every passenger home.
+
+A cooperative first-person game for two friends. The twelve challenges share a single Renaissance mountain town. Walk the thawing ice while a partner sounds the depths, trade confiscated heirlooms, solve the testimony of two witnesses, sight a crosswind from a rope launcher and bring the cars home on the twin brakes.
+
+See [BUILD.md](BUILD.md) for Windows and Unreal Engine 5.5 setup and [RESUME.md](RESUME.md) for build status. In development. Unreal compilation and online play still require testing.

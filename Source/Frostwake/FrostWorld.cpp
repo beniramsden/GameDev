@@ -12,6 +12,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Dom/JsonValue.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -130,6 +131,38 @@ struct FPalette
             | uint64(bStatic) << 32;
     }
 
+    // Match the shared architectural palette. Small props and moving parts
+    // keep their solid colours so a moving mechanism never slides under a map.
+    static void AddTexture(UMaterialInstanceDynamic* MID, uint32 RGB)
+    {
+        const TCHAR* Tile = nullptr;
+        float Scale = 0.f;
+        float Gain = 0.f;
+        switch (RGB)
+        {
+            case 0x564842: case 0xa68c74: case 0xc1a887: case 0xe8d5b1:
+                Tile = TEXT("brick"); Scale = 340.f; Gain = 4.8f; break;
+            case 0xba5535: case 0x99402b:
+                Tile = TEXT("roof"); Scale = 290.f; Gain = 9.f; break;
+            case 0xdab577: case 0xbb6947: case 0xdc996f: case 0xead9b7: case 0xc36857: case 0x90a18b:
+                Tile = TEXT("stucco"); Scale = 250.f; Gain = 1.5f; break;
+            case 0xbeaa92: case 0xa08d7a:
+                Tile = TEXT("paving"); Scale = 410.f; Gain = 4.1f; break;
+            case 0x254536: case 0x80904c:
+                Tile = TEXT("grass"); Scale = 310.f; Gain = 8.f; break;
+            case 0x553935: case 0x845342: case 0xbc885c:
+                Tile = TEXT("timber"); Scale = 170.f; Gain = 6.4f; break;
+            default: return;
+        }
+        const FString Path = FString::Printf(TEXT("/Game/Frostwake/Art/%s.%s"), Tile, Tile);
+        if (UTexture2D* Map = LoadObject<UTexture2D>(nullptr, *Path))
+        {
+            MID->SetTextureParameterValue(TEXT("DetailMap"), Map);
+            MID->SetScalarParameterValue(TEXT("DetailGain"), Gain);
+            MID->SetScalarParameterValue(TEXT("RepeatCm"), Scale);
+        }
+    }
+
     UMaterialInstanceDynamic* Surface(AActor* Host, uint64 Key)
     {
         if (auto* Found = Colors.Find(Key))
@@ -149,6 +182,10 @@ struct FPalette
         MID->SetVectorParameterValue(TEXT("Color"), Color);
         if (bCustom)
         {
+            if (bStatic && Glow == 0.f)
+            {
+                AddTexture(MID, uint32(Key & 0xffffff));
+            }
             MID->SetScalarParameterValue(TEXT("Glow"), Glow * 2.2f);
             MID->SetScalarParameterValue(TEXT("Grain"), bStatic && Glow == 0.f ? 1.f : 0.f);
             MID->SetScalarParameterValue(TEXT("Roughness"), bStatic ? 0.79f : 0.49f);
@@ -226,7 +263,7 @@ AFrostWorld::AFrostWorld()
 {
     PrimaryActorTick.bCanEverTick = true;
     PrimaryActorTick.TickInterval = 1.f / 30.f;
-    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Castle")));
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Vespera")));
     GetRootComponent()->SetMobility(EComponentMobility::Static);
 }
 
@@ -302,7 +339,7 @@ void AFrostWorld::BeginPlay()
         }
     }
     AddSky();
-    AddSnow();
+    AddPetals();
 }
 
 void AFrostWorld::ApplyState(const int32* State)
@@ -333,37 +370,37 @@ void AFrostWorld::AddSky()
     auto* Sky = Attach<USkyAtmosphereComponent>(this, Origin);
     Sky->RegisterComponent();
 
-    // A clear cold key across the central path, then a blue fill for the
-    // north faces of the towers. Lanterns get their own warm pools of light.
+    // Late light from the northwest, raking across the terracotta roofs.
+    // A cool counterlight retains the painted detail in shaded colonnades.
     auto* Sun = Attach<UDirectionalLightComponent>(this, Origin);
-    Sun->SetRelativeRotation(FRotator(-25., 42., 0.));
+    Sun->SetRelativeRotation(FRotator(-20.65, 138.9, 0.));
     Sun->SetAtmosphereSunLight(true);
-    Sun->SetIntensity(4.6f);
-    Sun->SetLightColor(FLinearColor(0.91f, 0.90f, 1.f), true);
+    Sun->SetIntensity(6.4f);
+    Sun->SetLightColor(FLinearColor(1.f, 0.64f, 0.34f), true);
     Sun->SetDynamicShadowDistanceMovableLight(11500.f);
     Sun->SetDynamicShadowCascades(4);
     Sun->RegisterComponent();
 
     auto* Rim = Attach<UDirectionalLightComponent>(this, Origin);
-    Rim->SetRelativeRotation(FRotator(-40., -135., 0.));
+    Rim->SetRelativeRotation(FRotator(-38., -41., 0.));
     Rim->SetAtmosphereSunLight(false);
-    Rim->SetIntensity(1.0f);
-    Rim->SetLightColor(FLinearColor(0.36f, 0.58f, 1.f), true);
+    Rim->SetIntensity(1.7f);
+    Rim->SetLightColor(FLinearColor(0.64f, 0.75f, 1.f), true);
     Rim->SetCastShadows(false);
     Rim->RegisterComponent();
 
     auto* Haze = Attach<UExponentialHeightFogComponent>(this, Origin);
     Haze->SetRelativeLocation(FVector(0., 0., 280.));
-    Haze->SetFogDensity(0.033f);
+    Haze->SetFogDensity(0.021f);
     Haze->SetFogHeightFalloff(0.085f);
-    Haze->SetFogInscatteringColor(FLinearColor(0.21f, 0.34f, 0.54f));
+    Haze->SetFogInscatteringColor(FLinearColor(0.64f, 0.49f, 0.39f));
     Haze->SetFogMaxOpacity(0.88f);
-    Haze->SetStartDistance(1050.f);
+    Haze->SetStartDistance(1600.f);
     Haze->RegisterComponent();
 
     auto* Ambient = Attach<USkyLightComponent>(this, Origin);
     Ambient->SetIntensity(1.1f);
-    Ambient->SetLowerHemisphereColor(FLinearColor(0.09f, 0.14f, 0.21f));
+    Ambient->SetLowerHemisphereColor(FLinearColor(0.17f, 0.126f, 0.103f));
     Ambient->RegisterComponent();
 
     auto* Look = Attach<UPostProcessComponent>(this, Origin);
@@ -379,33 +416,33 @@ void AFrostWorld::AddSky()
     PP.bOverride_BloomIntensity = true;
     PP.BloomIntensity = 0.42f;
     PP.bOverride_VignetteIntensity = true;
-    PP.VignetteIntensity = 0.30f;
+    PP.VignetteIntensity = 0.22f;
     PP.bOverride_MotionBlurAmount = true;
     PP.MotionBlurAmount = 0.f;
     Look->RegisterComponent();
 }
 
-void AFrostWorld::AddSnow()
+void AFrostWorld::AddPetals()
 {
     using namespace FrostScenery;
     FPalette Palette;
-    const uint64 Swatch = FPalette::Swatch(FColor(195, 224, 246), 0.5f, false);
-    Snow = MeshBatch(this, GetRootComponent(), Palette.Meshes[Box],
+    const uint64 Swatch = FPalette::Swatch(FColor(255, 191, 151), 0.46f, false);
+    Petals = MeshBatch(this, GetRootComponent(), Palette.Meshes[Cylinder],
         Palette.Surface(this, Swatch), false, false);
-    Snow->SetCastShadow(false);
+    Petals->SetCastShadow(false);
     FRandomStream Stream(4177);
-    constexpr int32 Count = 640;
-    SnowSeeds.Reserve(Count);
-    SnowTransforms.Reserve(Count);
+    constexpr int32 Count = 188;
+    PetalSeeds.Reserve(Count);
+    PetalTransforms.Reserve(Count);
     for (int32 I = 0; I < Count; ++I)
     {
-        SnowSeeds.Emplace(Stream.FRand() * 3000., Stream.FRand() * 3000., Stream.FRand() * 1400.);
-        const float Size = Stream.FRandRange(.006f, .021f);
-        SnowTransforms.Emplace(FRotator(-12., 35., 15.).Quaternion(),
-            FVector(0., 0., -2000.), FVector(Size, Size, Size * 1.7f));
+        PetalSeeds.Emplace(Stream.FRand() * 3000., Stream.FRand() * 3000., Stream.FRand() * 1400.);
+        const float Size = Stream.FRandRange(.013f, .037f);
+        PetalTransforms.Emplace(FRotator(-12., 35., 15.).Quaternion(),
+            FVector(0., 0., -2000.), FVector(Size, Size * 1.65f, Size * .12f));
     }
-    Snow->AddInstances(SnowTransforms, false, false, false);
-    Snow->RegisterComponent();
+    Petals->AddInstances(PetalTransforms, false, false, false);
+    Petals->RegisterComponent();
 }
 
 void AFrostWorld::Tick(float DeltaSeconds)
@@ -421,34 +458,36 @@ void AFrostWorld::Tick(float DeltaSeconds)
     }
 
     const APlayerController* Local = GetWorld()->GetFirstPlayerController();
-    if (!Snow || !Local || !Local->PlayerCameraManager)
+    if (!Petals || !Local || !Local->PlayerCameraManager)
     {
         return;
     }
-    // Wrap a field of flakes in world space. Walking moves through the snow
-    // instead of dragging the flakes around with the camera.
+    // Orchard petals tumble through moving air. Wrap a world-space field
+    // around the viewer while preserving each petal's trajectory.
     const FVector Eye = Local->PlayerCameraManager->GetCameraLocation();
     const double Time = GetWorld()->GetTimeSeconds();
-    const double Gust = 74. * FMath::Sin(Time * 0.80);
+    const double Gust = 84. * FMath::Sin(Time * 0.73);
     auto Wrap = [](double Value, double Period)
     {
         return Value - Period * FMath::FloorToDouble(Value / Period + 0.5);
     };
-    for (int32 I = 0; I < SnowSeeds.Num(); ++I)
+    for (int32 I = 0; I < PetalSeeds.Num(); ++I)
     {
-        const FVector& Seed = SnowSeeds[I];
+        const FVector& Seed = PetalSeeds[I];
         const FVector Offset(
-            Wrap(Seed.X + Time * 47. + Gust - Eye.X, 3000.),
+            Wrap(Seed.X + Time * 71. + Gust - Eye.X, 3000.),
             Wrap(Seed.Y + Time * (29. + I % 19) - Eye.Y, 3000.),
-            Wrap(Seed.Z - Time * (84. + I % 59) - Eye.Z, 1400.));
+            Wrap(Seed.Z - Time * (29. + I % 35) + 14. * FMath::Sin(Time * 1.8 + I) - Eye.Z, 1400.));
         FVector Location = Eye + Offset;
         if (Offset.SizeSquared() < 150. * 150. || Location.Z < 4.)
         {
             Location.Z = -2000.;
         }
-        SnowTransforms[I].SetLocation(Location);
+        PetalTransforms[I].SetLocation(Location);
+        PetalTransforms[I].SetRotation(FRotator(54. * FMath::Sin(Seed.X + Time * 2.),
+            Time * (73. + I % 37) + Seed.Y, 28. * FMath::Sin(Time + I)).Quaternion());
     }
-    Snow->BatchUpdateInstancesTransforms(0, SnowTransforms, false, true, true);
+    Petals->BatchUpdateInstancesTransforms(0, PetalTransforms, false, true, true);
 }
 
 UFrostAvatarRig::UFrostAvatarRig()

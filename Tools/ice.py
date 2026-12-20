@@ -3,7 +3,8 @@
 All distances in metres, +Y north. Matching grid and plate locations live in
 FrostIce.h. Every collision box is fixed and walkable decorations are cosmetic.
 """
-from math import cos, sin, radians
+from math import cos, sin, radians, degrees, atan2, hypot
+from random import Random
 
 BRICK, STONE, CREMA = '#a68c74', '#c1a887', '#e8d5b1'
 CEDAR, PLANK, OAK = '#553935', '#845342', '#bc885c'
@@ -34,6 +35,7 @@ def post(s, x, y, tall, color):
 
 def pond(s):
     x = -32
+    rng = Random(2813)
     # Late-season slabs of alpine ice left in the masonry basin.
     s.box(x, 0, .034, 8, 8, .067, INK)
     ice = ('#67a3ae', '#5096a2', '#79b0b9', '#80a7ac')
@@ -45,11 +47,29 @@ def pond(s):
         s.box(cx, cy+.68, .088, 1.43, .034, .012, LAGOON)
         s.cyl(cx, cy, .088, .32, .32, .023, IRON)
         s.cyl(cx, cy, .101, .18, .18, .016, BRASS)
-        s.cyl(cx, cy, .117, .43, .43, .027, LAGOON, glow=1.0, tag='B100:'+str(1<<i))
-        # Fracture lines are visible above the ice. Hollow ice has no mark.
-        for dx, dy, angle in ((-.35,-.19,-21),(.05,.1,74),(.40,.30,-16)):
-            s.box(cx+dx, cy+dy, .104, .74, .101, .02, '#1c3044',
-                  yaw=angle, tag='N101:'+str(1<<i))
+        s.cyl(cx, cy, .129, .30, .30, .049, LAGOON, glow=.35, tag='B100:'+str(1<<i))
+        if i%5<4:
+            s.cyl(cx+.75,cy,.13,.085,.085,1.52,BRASS,pitch=90,glow=.18,
+                  tag='B108:'+str(1<<(4*(i//5)+i%5)))
+        if i<20:
+            s.cyl(cx,cy+.75,.13,.085,.085,1.52,BRASS,roll=90,glow=.18,
+                  tag='B109:'+str(1<<i))
+        # Pale inclusions in the ice. The dark breaks follow a different
+        # fractured edge on each slab and branch near their widest point.
+        for j in range(5):
+            fx,fy=rng.uniform(-.47,.47),rng.uniform(-.55,.55)
+            s.box(cx+fx,cy+fy,.089,.14+rng.random()*.26,.031,.007,
+                  '#b3dae0',yaw=27+rng.random()*10)
+        segs=[(-.70,-.29),(-.29,-.08),(.05,-.21),(.23,.20),(.70,.26)]
+        a=radians(90*(i%4))
+        for j,(u,v) in enumerate([(0,1),(1,2),(2,3),(3,4),(2,5),(3,6)]):
+            points=segs+[(.34,-.53),(.07,.49)]
+            xa,ya=points[u]
+            xb,yb=points[v]
+            dx,dy=(xa+xb)/2,(ya+yb)/2
+            s.box(cx+dx*cos(a)-dy*sin(a),cy+dx*sin(a)+dy*cos(a),
+                  .097+j*.001,hypot(xb-xa,yb-ya)+.049,.078 if j<4 else .04,.012,INK,
+                  yaw=degrees(atan2(yb-ya,xb-xa)+a),tag='N101:'+str(1<<i))
     for sign in (-1,1):
         for j in range(-2,3):
             s.box(x+3.89*sign, j*1.52, .07, .22, 1.50, .05, CREMA)
@@ -95,6 +115,8 @@ def pond(s):
     s.cone(hx+1.58,0,.38,.69,.69,.63,BRASS,pitch=-90)
     s.cyl(hx+1.89,0,.38,.56,.56,.045,INK,pitch=90)
     s.ball(hx,0,1.79,.21,.21,.21,LAGOON,glow=1,tag='B96:3')
+    for j in range(4):
+        s.cyl(hx+1.23+j*.04,0,.38,.24,.24,.033,CRIMSON,pitch=90,tag='B0:64')
 
 
 def litter(s,x,y,i,blue):
@@ -138,8 +160,9 @@ def slip(s):
             litter(s,cx,cy,i,True)
         if i in (20,24):
             s.box(cx,3.80,.77,1.35,.15,.89,color)
-            s.box(cx,3.70,.82,.52,.05,.11,IVORY)
-            s.box(cx,3.69,.82,.11,.05,.52,IVORY)
+            for sign in (-1,1):
+                s.box(cx,3.80+.10*sign,.82,.52,.05,.11,IVORY)
+                s.box(cx,3.80+.11*sign,.82,.11,.05,.52,IVORY)
     s.light(x,3.90,2.11,WARM,5,.62)
     for j,title in enumerate(('North','East','South','West','Same','Opposite')):
         px,py=(28.1+j*2.6,-5.4) if j<4 else (30+(j-4)*4,5.4)

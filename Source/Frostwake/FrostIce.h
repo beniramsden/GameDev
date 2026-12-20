@@ -7,6 +7,7 @@ namespace Frost { namespace Ice {
 // 96-97 guide and runner (one-based), 98 anchor+1, 99 thickness mask,
 // 100 anchors placed, 101 uncracked mask, 102-104 incident report,
 // 105 soundings seed. 106/107: each warden's current district.
+// 108/109: anchored east-west and north-south lengths of lifeline.
 // The slip. A capstan pulls both rescue litters until a stop, or each other.
 // 112/113 live positions, 114/115 starting berths, 116 pressed plates,
 // 117/118 plates by warden, 119 latched pair, 120 hold, 121/122 velocity,
@@ -71,7 +72,7 @@ inline void release(int* s,int problem)
         s[102]=55; s[103]=s[97]; s[104]=problem;
     }
     s[97]=s[98]=0;
-    if (!(s[0]&Pond)) s[100]=0;
+    if (!(s[0]&Pond)) s[100]=s[108]=s[109]=0;
 }
 
 inline void leave(int* s,int)
@@ -123,6 +124,12 @@ inline void pondTick(int* s,const float* xy)
         (cell/5==prev/5 && (cell==prev-1 || cell==prev+1)) || cell==prev-5 || cell==prev+5;
     if (!straight) { release(s,2); return; }
     if (!(s[99]&s[101]&(1<<cell))) { release(s,1); return; }
+    if (prev>=0)
+    {
+        const int lower=prev<cell ? prev : cell;
+        if (prev/5==row) s[108]|=1<<(row*4+lower%5);
+        else s[109]|=1<<lower;
+    }
     s[98]=cell+1;
     s[100]|=1<<cell;
     if (cell==22)
@@ -163,6 +170,7 @@ inline void advance(int* s)
 
 inline void tick(int* s,const float* xy)
 {
+    if (!xy) return;
     pondTick(s,xy);
     s[116]=0;
     for (int i=0;i<2;++i)
@@ -221,9 +229,9 @@ inline int act(int* s,int slot,int id,int dir,const float* xy)
             return Released;
         }
         if (s[id==71 ? 96 : 97]==hand) return Busy;
-        if (id==71 && xy[slot*2+1]>-3.75f) return AtBank;
+        if (id==71 && (!xy || xy[slot*2+1]>-3.75f)) return AtBank;
         s[i]=hand;
-        if (id==71) { s[98]=s[100]=s[102]=0; return Clipped; }
+        if (id==71) { s[98]=s[100]=s[102]=s[108]=s[109]=0; return Clipped; }
         return Guide;
     }
     if (id>=81 && id<=86)
@@ -307,7 +315,7 @@ inline void pondCard(Detail::Card& out,const int* s,int hand,int id)
 inline void slipCard(Detail::Card& out,const int* s,int slot,int id)
 {
     if (s[0]&Slip) { out.add("Both rescue litters are ready for casualties."); return; }
-    const int pad=s[117+slot];
+    const int pad=s[117+slot], other=s[118-slot];
     out.add("Gold ");
     address(out,s[112]);
     out.add(" to A5    Blue ");
@@ -315,9 +323,14 @@ inline void slipCard(Detail::Card& out,const int* s,int slot,int id)
     out.add(" to E5");
     if (s[121]||s[122]) out.add("\nHauling...");
     else if (s[120]) out.add("\nHold both plates...");
+    else if (pad && other && ((pad<=84)!=(other<=84)))
+        out.add("\nPull complete. Change one of the plates.");
     else if (pad)
         out.add("\nOn ").add(pad<=84 ? compass[pad-81] : pad==85 ? "SAME" : "OPPOSITE")
            .add(pad<=84 ? "    Partner picks north clutch" : "    Partner picks south arrow");
+    else if (other)
+        out.add("\nPartner on ").add(other<=84 ? compass[other-81] : other==85 ? "SAME" : "OPPOSITE")
+           .add(other<=84 ? "    Take a north clutch" : "    Take a south arrow");
     else out.add("\nStand on one arrow and one clutch.");
     if (id==-3) return;
     out.add("\nGold follows arrow. Blue goes same or opposite.\nSlide until blocked. Change pads to pull again.\n")
