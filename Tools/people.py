@@ -547,3 +547,99 @@ def arm(m,who,sign,coat,accent,skin):
         m.sweep([(x,y,z-.316),(x,y,z+.099)],.018,LEATHER,9)
         m.sweep([(x-.117,y,z-.278),(x,y,z-.278),(x+.137,y,z-.278)],
                 [.022,.051,.042],'#454145',7,ref=(0,1,0))
+
+
+def ledger(m):
+    """Leatherbound register tucked in Mara's arm. Round spine and page block."""
+    start=len(m.points)
+    def cover(p,a,j):
+        x,y,z=p
+        x=.201+.032*(1 if x>=0 else -1)*abs(x)**.31
+        y=.117*(1 if y>=0 else -1)*abs(y)**.33
+        return (x,y,z),LEATHER if j in (0,1,4,5) else LINEN
+    m.loft([(.998,1,1),(1.018,1,1),(1.021,.86,.91),(1.289,.86,.91),
+            (1.293,1,1),(1.302,1,1)],LEATHER,16,cover)
+    m.sweep([(.201,-.107,1.002),(.201,-.107,1.301)],.032,LEATHER,10,ref=(0,1,0))
+    m.gem((.236,.013,1.173),(.008,.035,.043),GILT,9,4)
+    m.gem((.243,.013,1.173),(.004,.024,.029),JADE,9,4)
+    for h in (1.036,1.224,1.261):
+        m.sweep([(.201,-.107,h),(.201,-.107,h+.009)],.034,GILT,10,ref=(0,1,0))
+    m.pivot(start,(.201,0,1.15),-5,-11)
+
+
+def define(scene, name, m):
+    indices=iter(m.triangles)
+    faces=list(zip(indices,indices,indices))
+    scene.define(name,m.points,faces,['#%02x%02x%02x'%color for color in m.colors])
+
+
+def figure(scene,name,who,colors,quality,player=None,rider=False):
+    coat,accent,skin,hair=colors
+    body=Sculpture(quality)
+    costume(body,who,coat,accent,skin)
+    if who==1 and not rider:
+        ledger(body)
+    head=len(body.points)
+    portrait(body,who,skin,hair,accent)
+    headdress(body,who,coat,accent,hair)
+    # Turn into conversation and vary the brow line from one portrait to the next.
+    angle=(0,4,-7,-2,9,-7,6,1,13,-8,6,-13,10)[who]
+    tilt=(0,-3,2,-5,1,-3,3,-1,3,-4,0,4,-3)[who]
+    body.pivot(head,(0,0,1.5),angle,tilt,(1,.964+.015*(who%4),1))
+    for sign,a,b in ((1,'L','A'),(-1,'R','B')):
+        for limb in (a,b):
+            if rider and limb==a:
+                continue
+            part=body if player is None else Sculpture(quality)
+            if limb==a: leg(part,who,sign,coat,accent)
+            else: arm(part,who,sign,coat,accent,skin)
+            if player is not None:
+                define(scene,name+limb,part)
+                scene.mesh(name+limb,0,0,0,tag=f'p{player}:{limb}')
+    define(scene,name,body)
+    if player is not None:
+        scene.mesh(name,0,0,0,tag=f'p{player}')
+
+
+def place(s,name,x,y,yaw,width,height,tint_color='#ffffff'):
+    s.mesh(name,x,y,.006,width,width,height,tint_color,yaw=yaw)
+    # Small collision volume completely covered by the tailored doublet.
+    s.box(x,y,1.178*height,.135*width,.179*width,.306*height,LEATHER,yaw=yaw,solid=True)
+
+
+def characters(s,people):
+    for who,(_,x,y,coat,accent,skin,hair,yaw) in enumerate(people,1):
+        name=f'human{who}'
+        figure(s,name,who,(coat,accent,skin,hair),2)
+        width,height=((.981,.988),(1.051,.98),(1.031,1.031),(1.112,1.018),
+                      (.946,.997),(.91,.963),(1.04,1.01))[who-1]
+        place(s,name,x,y,yaw,width,height)
+    for i,colors in enumerate((('#bb432d','#ecb53c','#9c6048','#31211d'),
+                               ('#185f68','#69bfc3','#e5a476','#613729'))):
+        figure(s,f'humanPlayer{i}',0,colors,2,player=i)
+    street=(
+        ('#607643','#e9a644','#de9b6a','#39241d'),
+        ('#b23932','#edbf70','#9c6048','#60341f'),
+        ('#386284','#df9b33','#c18251','#87512c'),
+        ('#a23968','#e2b45d','#edb081','#37231c'),
+        ('#144b4a','#d79745','#d69763','#302221'))
+    for k,colors in enumerate(street,8):
+        figure(s,'human'+str(k),k,colors,1)
+    # Sellers, customers, neighbours, wine merchants and an artist's patrons.
+    for x,y,yaw,model,w,h in (
+        (-14,-33,84,8,.95,.93),(-14,-31,-97,9,1.03,1.01),
+        (14,-33,91,10,.91,.978),(14,-31,-84,12,1.14,1.012),
+        (18,-7,6,11,.97,.95),(20,-7,176,10,1.04,1.022),
+        (-36,35,88,12,1.009,.943),(-36,37,-86,9,.987,1.034),
+        (40,32,8,11,1.044,1.023),(42,32,173,8,.99,.966)):
+        place(s,'human'+str(model),x,y,yaw,w,h,'#fff4e8' if h>1 else '#ffffff')
+    # The cabins are closed below the window sill. Only upper-body geometry
+    # is needed for the 27 people travelling inside.
+    for j,who in enumerate((0,3,7,5)):
+        figure(s,'humanRider'+str(j),who,street[j],0,rider=True)
+
+
+def passenger(frame,n):
+    scale=.916+.025*(n%5)
+    frame.s.mesh('humanRider'+str(n%4),frame.x,frame.y,frame.z,scale,scale,scale,
+                 yaw=frame.yaw-90,tag=frame.tag)

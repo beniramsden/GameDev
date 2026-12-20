@@ -3,7 +3,7 @@
 import * as T from 'three';
 
 const TAU = Math.PI * 2, radians = Math.PI / 180;
-const sun = new T.Vector3(-.68,.78,.39).normalize();
+const sun = new T.Vector3(-.68,.78,.343).normalize();
 import brick from './textures/brick.jpg';
 import paving from './textures/paving.jpg';
 import roof from './textures/roof.jpg';
@@ -113,7 +113,7 @@ function makeLightField(rows) {
 const horizonGLSL = `
 vec3 horizon(vec3 ray){
   float dawn = pow(max(0.,dot(ray,vec3(-.648,.738,.13))),4.);
-  return mix(vec3(.649,.806,.884),vec3(1.,.813,.603),dawn);
+  return mix(vec3(.789,.802,.798),vec3(.996,.896,.741),dawn);
 }
 `;
 const viewVertex = `
@@ -198,7 +198,7 @@ const viewFragment = `
     if(max(abs(shadePos.x-.5),abs(shadePos.y-.5))>.498) return 1.;
     vec2 f = fract(shadePos.xy*2048.-.5);
     vec2 q = shadePos.xy-f/2048.;
-    float z = shadePos.z-(.00011+.00031*(1.-incidence));
+    float z = shadePos.z-(.00023+.00048*(1.-incidence));
     vec4 taps = vec4(texture2D(shadeMap,q).r,texture2D(shadeMap,q+vec2(1./2048.,0.)).r,
        texture2D(shadeMap,q+vec2(0.,1./2048.)).r,texture2D(shadeMap,q+vec2(1./2048.)).r);
     taps = step(vec4(z),taps);
@@ -209,82 +209,111 @@ const viewFragment = `
   vec3 grain(float type,vec2 uv){
     if(type==1.) return texture2D(brick,uv*.2941).rgb*2.19;
     if(type==2.) return texture2D(timber,uv*.588).rgb*2.462;
-    if(type==3.) return texture2D(paving,uv*.244).rgb*2.062;
+    if(type==3.) return texture2D(paving,uv*.338).rgb*2.94;
     if(type==5.) return texture2D(roof,uv*.345).rgb*2.85;
     if(type==6.) return texture2D(stucco,uv*.4).rgb*1.207;
     if(type==7.) return texture2D(grass,uv*.323).rgb*2.855;
     return vec3(1.);
   }
+  uniform sampler2D brickRelief,pavingRelief,roofRelief,skyDepth;
+  float facetHeight(float type,vec2 uv) {
+    if(type==1.)return texture2D(brickRelief,uv*.2941).r;
+    if(type==3.)return texture2D(pavingRelief,uv*.338).r;
+    if(type==5.)return texture2D(roofRelief,uv*.345).r;
+    return .67;
+  }
+  float overhead(vec3 where,vec2 offset) {
+    float sampleZ=texture2D(skyDepth,(where.xy+offset)/164.+.5).r;
+    return smoothstep(.24,3.,94.-159.*sampleZ-where.z);
+  }
   void main(){
-    vec3 delta = world - cameraPosition;
+    vec3 delta=world-cameraPosition;
     float dist=length(delta);
-    vec3 ray = delta/dist;
-    vec3 n = normalize(normalW);
-    vec4 grit = texture2D(patina,tiled*.28);
-    float type = floor(finish.y+.5);
-    vec3 tex = scanned ? grain(type,tiled) : vec3(1.);
-    float grey = dot(tex,vec3(.3,.55,.15));
-    // Restore the relief of brickwork, patinated doors and worn cobbles
-    // from gradients taken in the same world-space projection as albedo.
-    vec3 dx = dFdx(world);
-    vec3 dy = dFdy(world);
-    vec3 tangent = cross(dy,n);
-    vec3 bitangent = cross(n,dx);
-    float area = max(.000001,abs(dot(tangent,dx)));
-    float height = grey + grit.a*.11;
-    float relief = type==3. ? .0034 : type==1. ? .007 : type==5. ? .014 : .0031;
-    relief *= 1.-smoothstep(2.,15.,dist)*.9;
-    vec3 bump = (dFdx(height)*tangent+dFdy(height)*bitangent);
-    n = normalize(n-clamp(bump*relief/area,vec3(-.55),vec3(.55)));
-    float facing = max(0.,dot(n,-ray));
-    float direct = max(0.,dot(n,sunDir));
-    float light = sunlight(max(0.,dot(normalW,sunDir)));
-    float sky = .5+.5*n.z;
-    vec3 ambient = mix(vec3(.571,.441,.337),vec3(.55,.672,.805),sky);
-    ambient += vec3(.069,.055,.065)*max(0.,-n.y);
-    vec3 sunlightColor = vec3(.773,.563,.341);
-    vec3 illumination = ambient + sqrt(direct)*light*sunlightColor;
-    vec4 pool = texture2D(lightMap, world.xy/160.+.5);
-    float ground = 1.-smoothstep(0.,1.45,world.z);
-    float ao = 1.-pool.a*.78*ground;
-    vec2 offset = world.xy-player.xy;
-    float shadowLength = clamp(dot(offset,-sunDir.xy)*1.16,0.,2.8);
-    vec2 projected = offset+sunDir.xy*shadowLength;
-    float projectedShadow = 1.-smoothstep(.035,.154,dot(projected,projected));
-    ao *= 1.-(.36*projectedShadow+.31*max(0.,1.-dot(offset,offset)*2.2))*(1.-smoothstep(.0,.12,world.z-player.z));
-    float flicker = 1.+.033*sin(clock*9.8+world.x)+.018*cos(clock*14.+world.y);
-    vec3 warm = pool.rgb * (1.-smoothstep(2.4,6.,world.z))*flicker;
-    illumination += warm*vec3(.94,.69,.42);
-    float sheen = 0.;
-    vec3 halfRay = normalize(sunDir-ray);
-    if(type==4.) sheen = .61*pow(max(0.,dot(n,halfRay)),13.)+.21*pow(1.-facing,3.);
-    if(type==3.) sheen = .115*pow(max(0.,dot(n,halfRay)),17.)*light;
+    vec3 ray=delta/dist;
+    vec3 n=normalize(normalW);
+    float facing=max(0.,dot(n,-ray));
+    float type=floor(finish.y+.5);
+    vec3 a=abs(n);
+    vec2 uv=tiled;
+    vec2 slope= a.z>.67 ? ray.xy : (a.x>a.y?ray.yz:ray.xz);
+    // A single relief offset in the direction of view unifies the stone
+    // cracks, reflected light and shadows without costly iterative tracing.
+    float closeWeight=1.-smoothstep(3.,21.,dist);
+    float rise=type==3.?.061:type==5.?.095:.045;
+    float displacement=scanned?facetHeight(type,uv)-.67:0.;
+    uv-=closeWeight*displacement*slope*rise/max(.41,facing);
+    vec3 tex=scanned?grain(type,uv):vec3(1.);
+    vec4 grit=texture2D(patina,uv*.28);
+    float grey=dot(tex,vec3(.3,.55,.15));
+    vec3 dx=dFdx(world),dy=dFdy(world);
+    vec3 tangent=cross(dy,n),bitangent=cross(n,dx);
+    float area=max(.000001,abs(dot(tangent,dx)));
+    float height=displacement*rise + (grey-1.)*.004+grit.a*.00033;
+    vec3 bump=dFdx(height)*tangent+dFdy(height)*bitangent;
+    n=normalize(n-clamp(bump*(.16+.84*closeWeight)/area,vec3(-.56),vec3(.56)));
+    vec3 sampleAt=world+normalW*.41;
+    float cover=overhead(sampleAt,vec2(1.28,.21))+overhead(sampleAt,vec2(-.34,1.34))
+                +overhead(sampleAt,vec2(-1.44,-.47))+overhead(sampleAt,vec2(.22,-1.51));
+    float skyVisibility=1.-cover*.168;
+    float direct=max(0.,dot(n,sunDir));
+    float light=sunlight(max(0.,dot(normalW,sunDir)));
+    vec4 pool=texture2D(lightMap,world.xy/160.+.5);
+    float ground=1.-smoothstep(0.,1.45,world.z);
+    float ao=(1.-pool.a*.81*ground)*clamp(1.+displacement*.64,.61,1.04);
+    vec2 offset=world.xy-player.xy;
+    float shadowLength=clamp(dot(offset,-sunDir.xy)*1.16,0.,3.1);
+    vec2 projected=offset+sunDir.xy*shadowLength;
+    float silhouette=1.-smoothstep(.041,.162,dot(projected,projected));
+    float foot=1.-smoothstep(.0,.14,world.z-player.z);
+    light*=1.-silhouette*foot;
+    ao*=1.-.56*max(0.,1.-dot(offset,offset)*2.2)*foot;
+    float flicker=1.+.04*sin(clock*9.8+world.x)+.023*cos(clock*14.+world.y);
+    vec3 warm=pool.rgb*(1.-smoothstep(2.4,6.,world.z))*flicker;
+    vec3 skyLight=mix(vec3(.31,.214,.143),vec3(.217,.271,.344),.5+.5*n.z);
+    skyLight+=max(0.,-n.y)*vec3(.073,.076,.091);
+    vec3 directLight=vec3(2.11,1.63,1.04);
+    vec3 illumination=skyLight*skyVisibility*ao+light*direct*directLight;
+    illumination+=warm*vec3(.71,.429,.21);
+    vec3 halfRay=normalize(sunDir-ray);
+    float ndh=max(0.,dot(n,halfRay));
+    float edgeLight=pow(1.-facing,4.);
+    vec3 sheen=directLight*light*pow(ndh,37.)*.075+skyLight*skyVisibility*edgeLight*.071;
+    if(type==4.) sheen+=.499*pow(ndh,23.)*directLight*(.06+light)+skyLight*edgeLight*.41;
+    if(type==3.) sheen+=.062*pow(ndh,16.)*directLight*light;
     if(type==8.) {
-      vec2 ripple = vec2(sin(clock*1.4+world.y),sin(clock*.8+world.x))*.14;
-      float distortion = texture2D(patina,world.xy*.097+ripple).x;
-      grey = .54+distortion;
-      sheen = pow(distortion,4.)+pow(1.-facing,4.)*.3;
+      vec2 ripple=vec2(sin(clock*1.4+world.y),sin(clock*.8+world.x))*.14;
+      float wave=texture2D(patina,world.xy*.097+ripple).x;
+      grey=.54+wave;
+      sheen=vec3(pow(wave,4.))+skyLight*edgeLight*1.36;
     }
-    vec3 border = limit-abs(edge);
-    float nearest = min(border.x,min(border.y,border.z));
-    float bevel = finish.z*(1.-smoothstep(.0,.021,nearest));
-    vec3 fabric = mix(vec3(grey),tex,.18);
-    float dust = (grit.r-.5)*.24+(grit.a-.5)*.065;
-    vec3 albedo = base*clamp(vec3(1.+dust+bevel*.22)+finish.w*(fabric-1.),vec3(.25),vec3(1.78));
-    vec3 shaded = albedo*illumination*ao + sheen*vec3(1.,.9,.77);
-    shaded += (warm*.11+vec3(.065,.072,.107))*pow(1.-facing,3.);
-    float glow = finish.x;
-    shaded = mix(shaded,base*1.26+vec3(.23,.056,.0)*glow,min(1.,glow*flicker));
-    vec3 mist = mix(vec3(.545,.594,.674),horizon(ray),smoothstep(4.,136.,dist));
-    float air = max(0.,dist-3.)*.00503;
-    float fog = min(.91,1.-exp(-air*(.56+air*.39)));
-    float rim = pow(max(0.,dot(ray,sunDir)),8.);
-    mist += vec3(.59,.297,.11)*rim;
-    vec3 color = mix(shaded,mist,fog);
-    color += vec3(.234,.15,.063)*rim*(.24+smoothstep(5.,86.,dist));
-    // Smooth shoulder for sunlit limestone, gilded wood and braziers.
-    color = min(color,.80)+.2*(1.-exp(-max(color-.80,0.)*5.));
-    gl_FragColor = vec4(color,1.);
+    if(type==7.) illumination+=vec3(.396,.411,.078)*pow(max(0.,dot(ray,sunDir)),4.);
+    if(type==9.) illumination+=vec3(.13,.119,.103);
+    vec3 border=limit-abs(edge);
+    float nearest=min(border.x,min(border.y,border.z));
+    float bevel=finish.z*(1.-smoothstep(.0,.023,nearest));
+    vec3 fabric=mix(vec3(grey),tex,.24);
+    float stains=texture2D(patina,tiled*.043).r-.5;
+    float dust=(grit.r-.5)*.26+(grit.a-.5)*.051+stains*.16;
+    if(type==9.) dust*=.29;
+    vec3 natural=base;
+    if(type==3.)natural=mix(base,vec3(.829,.782,.693),.57);
+    if(type==1.)natural=mix(base,vec3(.815,.749,.631),.233);
+    if(type==5.)natural=mix(base,vec3(.682,.37,.233),.28);
+    if(type==6.)natural=mix(base,vec3(.868,.733,.558),.304);
+    vec3 pigment=natural*clamp(vec3(1.+dust+bevel*.12)+finish.w*(fabric-1.),vec3(.23),vec3(1.74));
+    vec3 shaded=pow(max(pigment,vec3(.01)),vec3(2.1))*illumination+sheen;
+    float glow=finish.x;
+    shaded+=glow*flicker*base*base*vec3(1.66,1.27,1.02);
+    // Film response in linear light. Preserve fine sunlit material detail.
+    vec3 lit=pow(shaded*(1.+shaded*.166)/(shaded+.963),vec3(.4545));
+    vec3 mist=mix(vec3(.678,.702,.724),horizon(ray),smoothstep(1.,151.,dist));
+    float air=max(0.,dist-2.)*.0067;
+    float fog=min(.93,1.-exp(-air*(.67+air*.38)));
+    float rim=pow(max(0.,dot(ray,sunDir)),9.);
+    mist+=vec3(.281,.199,.089)*rim;
+    vec3 color=mix(lit,mist,fog);
+    color+=vec3(.178,.128,.068)*rim*(.17+smoothstep(4.,83.,dist));
+    gl_FragColor=vec4(color,1.);
   }
 `;
 function skyDome(uniforms) {
@@ -306,8 +335,8 @@ function skyDome(uniforms) {
       void main() {
         vec3 d = normalize(look);
         float up = max(.0,d.z);
-        vec3 sky=mix(horizon(d),vec3(.228,.523,.792),smoothstep(-.03,.57,up));
-        sky=mix(sky,vec3(.086,.286,.526),smoothstep(.32,.99,up));
+        vec3 sky=mix(horizon(d),vec3(.428,.613,.73),smoothstep(-.03,.57,up));
+        sky=mix(sky,vec3(.19,.376,.54),smoothstep(.32,.99,up));
         float angle = length(d-sunDir);
         vec2 st = d.xy/(.12+up)*.141+clock*vec2(-.00097,.00043);
         vec2 warp = texture2D(patina,st*.5).rg*.063;
@@ -317,9 +346,9 @@ function skyDome(uniforms) {
         float body = smoothstep(.76,1.14,clouds)*smoothstep(.06,.26,up);
         float edge = smoothstep(.79,1.01,clouds)-smoothstep(1.,1.42,clouds);
         vec3 cloud = mix(vec3(.81,.802,.776),vec3(1.,.911,.779),edge);
-        sky=mix(sky,cloud,body*.95);
-        sky += vec3(.56,.288,.084)*exp(-angle*3.2);
-        sky += vec3(.731,.576,.261)*exp(-angle*16.9);
+        sky=mix(sky,cloud,body*.65);
+        sky += vec3(.321,.191,.073)*exp(-angle*2.8);
+        sky += vec3(.544,.431,.224)*exp(-angle*19.);
         sky += vec3(.63,.61,.731)*(1.-smoothstep(.029,.032,angle));
         gl_FragColor=vec4(sky,1.);
       }
@@ -356,8 +385,8 @@ function valley(uniforms,small) {
         const ridge = 1-Math.abs(noise(x*f/144+9,y*f/138+11)-.5)*2;
         height+= ridge/Math.pow(f,.91);
       }
-      const z=-52+Math.min(v*7,1)*18+(height-.55)*(.56+Math.sin(v*8)*.34)*(83*v+28)
-             +v*69+Math.max(0,v-.48)*height*48;
+      const z=-45+Math.min(v*7,1)*27+(height-.69)*(.58+Math.sin(v*9)*.21)*(24*v+18)
+             +v*53+Math.max(0,v-.31)*height*22+12*Math.sin(a*7)*v;
       vertices.push(x,y,z);
       if(j<levels) {
         const a=j*count+k,b=j*count+k1;
@@ -393,15 +422,15 @@ function valley(uniforms,small) {
         float grain=texture2D(patina,st*.091).a;
         float direct=dot(normalize(n),sunDir);
         float forest=smoothstep(.33,.69,h.r+grain*.16);
-        vec3 trees=mix(vec3(.137,.255,.197),vec3(.427,.51,.228),forest);
+        vec3 trees=mix(vec3(.137,.255,.197),vec3(.521,.53,.344),forest);
         vec3 rock=mix(vec3(.167,.19,.225),vec3(.416,.421,.449),h.b);
         float peak=location.z+39.*h.r+grain*14.;
         vec3 color=mix(trees,rock,smoothstep(48.,112.,peak));
         color=mix(color,vec3(.968,.917,.826),smoothstep(130.,159.,peak)*smoothstep(.41,.87,n.z));
         color *= (.75+grain*.36)*mix(vec3(.372,.523,.683),vec3(1.53,1.27,.83),max(0.,direct));
-        float haze = min(.91,1.-exp(-dist*(.0032-max(0.,ray.z)*.0029)));
-        vec3 fog=mix(vec3(.505,.638,.772),horizon(ray),smoothstep(139.,575.,dist));
-        gl_FragColor=vec4(mix(color,fog,haze)+vec3(.29,.131,.042)*pow(max(0.,dot(ray,sunDir)),8.),1.);
+        float haze = min(.94,1.-exp(-dist*(.0041-max(0.,ray.z)*.0019)));
+        vec3 fog=mix(vec3(.649,.709,.737),horizon(ray),smoothstep(139.,575.,dist));
+        gl_FragColor=vec4(mix(color,fog,haze)+vec3(.152,.104,.065)*pow(max(0.,dot(ray,sunDir)),8.),1.);
       }
     `
   });
@@ -540,7 +569,7 @@ function finishFor(kind, color, glow, w, d, h) {
   } else if(['553935','845342','bc885c'].includes(id)) {
     material=2; strength=.87;
   } else if(['beaa92','a08d7a'].includes(id)) {
-    material=3; strength=1.36;
+    material=3; strength=.98;
   } else if(['dfad62','95633c','283140','151c29'].includes(id)) {
     material=4; strength=.39;
   } else if(['ba5535','99402b'].includes(id)) {
@@ -754,11 +783,20 @@ function captureSun(renderer,scene,uniforms) {
   scene.overrideMaterial = onlyDepth;
   renderer.setRenderTarget(target);
   renderer.render(scene,camera);
+  // Second orthographic capture measures shelter from indirect skylight.
+  const overhead=new T.OrthographicCamera(-82,82,82,-82,1,160);
+  overhead.position.set(0,0,95);
+  overhead.lookAt(0,0,0);
+  const roofline = new T.WebGLRenderTarget(1024,1024);
+  roofline.depthTexture = new T.DepthTexture(1024,1024,T.UnsignedIntType);
+  renderer.setRenderTarget(roofline);
+  renderer.render(scene,overhead);
+  uniforms.skyDepth.value=roofline.depthTexture;
   renderer.setRenderTarget(null);
   scene.overrideMaterial=null;
   onlyDepth.dispose();
   uniforms.shadeMap.value=target.depthTexture;
-  return target;
+  return {dispose(){target.dispose();roofline.dispose();}};
 }
 
 // Shade contacts using opposing depth samples. Opposite pairs cancel the
@@ -813,11 +851,11 @@ function filmPass(renderer,camera) {
           vec2 delta=px*vec2(sin(angle),cos(angle))*(2.3+float(i)*1.12);
           bloom+=max(vec3(0.),texture2D(picture,st+delta).rgb-.76);
         }
-        c+=bloom*.091;
+        c+=bloom*.065;
         vec2 lens=st-.5;
-        c=(c-.46)*1.085+.46;
+        c=(c-.423)*1.051+.43;
         c*=1.019-.54*dot(lens,lens);
-        c=mix(vec3(grey(c)),c,1.105);
+        c=mix(vec3(grey(c)),c,.947);
         gl_FragColor=vec4(c,1.);
       }
     `
@@ -902,7 +940,7 @@ export function createView(canvas,world,meshes={}) {
   const surfaces = new T.Scene();
   const uniforms = {
     scanned:{value:false},clock:{value:0},pixels:{value:1},sunrise:{value:0},sunDir:{value:sun},
-    sunClip:{value:new T.Matrix4()},shadeMap:{value:null},
+    sunClip:{value:new T.Matrix4()},skyDepth:{value:null},shadeMap:{value:null},
     patina:{value:makePatina()},lightMap:{value:makeLightField(world)},
     player:{value:new T.Vector3(0,0,999)}
   };

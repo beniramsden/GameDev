@@ -119,14 +119,14 @@ def _shaft(f):
     profile=((.49,0,SHADE),(.49,.026,RIM),(.464,.034,WHITE),(.456,.082,WHITE),
              (.47,.171,WHITE),(.462,.326,WHITE),(.439,.566,WHITE),(.387,.946,WHITE),
              (.384,.975,RIM),(.43,.991,WHITE),(.437,1,SHADE))
-    f.lathe(profile,40,ripple=.032)
+    f.lathe(profile,24,ripple=.032)
 
 
 def _capital(f):
     f.lathe([(.538,0,RIM),(.586,.033,WHITE),(.594,.083,WHITE),(.56,.12,SHADE),
              (.552,.25,RIM),(.563,.349,WHITE),(.606,.442,WHITE),(.689,.499,RIM),
              (.73,.568,WHITE),(.771,.708,WHITE),(.792,.787,WHITE),(.78,.852,SHADE),
-             (.83,.86,RIM),(.855,.892,WHITE),(.855,.949,WHITE),(.821,.997,WHITE)],20)
+             (.83,.86,RIM),(.855,.892,WHITE),(.855,.949,WHITE),(.821,.997,WHITE)],12)
 
 
 def column(t,h,w,hard):
@@ -136,7 +136,7 @@ def column(t,h,w,hard):
     place(t,'stone_torus',lambda f:f.lathe([
         (.66,0,SHADE),(.683,.081),(.694,.18),(.68,.315),(.634,.39),
         (.54,.444,SHADE),(.504,.53),(.492,.61),(.566,.68),(.589,.774),
-        (.577,.881),(.508,.941),(.49,1)],18),
+        (.577,.881),(.508,.941),(.49,1)],12),
         0,0,.47*w,w,w,.448*w,'e8d5b1')
     length=max(.17,h-1.661*w)
     place(t,'stone_fluted',_shaft,0,0,.86*w,w,w,length,'faefd5')
@@ -149,7 +149,7 @@ def _arch(f,thin,filled):
     # Section goes around the soffit, through the front moulding, then back
     # over the archivolt. The ellipse begins at x=-1 and ends at +1.
     k=.072 if thin else .159
-    n=20 if thin else 24
+    n=16 if filled else 10
     curve=[(-cos(i*pi/n),sin(i*pi/n)) for i in range(n+1)]
     def ring(radius,y,col=WHITE):
         return f.loop([(x*radius,y,z*radius) for x,z in curve],col)
@@ -170,7 +170,7 @@ def _arch(f,thin,filled):
                      (j*1.012,side*.366,1.141),(j*(1-k),side*.366,1.141)]
                 f.face(pts if j*side<0 else pts[::-1],RIM)
         # Thin joints between voussoirs, beveled central keystone.
-        step=2 if thin else 1
+        step=2 if filled else 4
         for j in range(1,n,step):
             a=pi*j/n
             def v(off,rad,y):
@@ -220,11 +220,11 @@ def _roof(f):
         f.loft(rings,False)
     # A scalloped pantile fascia above the closed soffit.
     for side in (-1,1):
-        for j in range(28):
+        for j in range(18):
             pts=[]
             for k in range(5):
                 a=k*pi/4
-                pts.append(((j+.5+.499*cos(a))/28-.5,side*.51,.062*sin(a)-.012))
+                pts.append(((j+.5+.499*cos(a))/18-.5,side*.51,.062*sin(a)-.012))
             f.face(pts if side<0 else pts[::-1],SHADE)
             back=[(x,side*.451,z+.118) for x,y,z in pts]
             f.join(f.loop(pts),f.loop(back),False,side<0)
@@ -312,8 +312,8 @@ def _valance(f):
         return (u-.5, .5-v+outer,1-v-shift+.017*cos(3*pi*u))
     for back in (False,True):
         rings=[]
-        for i in range(9):
-            rings.append(f.loop([point(j/8,i/8) for j in range(9)],RIM if back else WHITE))
+        for i in range(5):
+            rings.append(f.loop([point(j/8,i/4) for j in range(9)],RIM if back else WHITE))
         f.loft(rings,False,not back)
         lower=[]
         for j in range(9):
@@ -336,12 +336,12 @@ def _urn(f):
              (.403,.452),(.465,.578),(.469,.658),(.452,.697),
              (.417,.748,RIM),(.342,.79),(.34,.823),(.412,.875),
              (.47,.905),(.48,.944),(.46,.981),(.439,1,RIM),
-             (.387,.994),(.385,.916,SHADE),(.28,.752,DARK)],24,False)
+             (.387,.994),(.385,.916,SHADE),(.28,.752,DARK)],14,False)
     f.lathe([(.34,.809),(.34,.813)],20)
     for side in (-1,1):
         tube=[]
-        for i in range(13):
-            u=i*pi/12
+        for i in range(9):
+            u=i*pi/8
             cx=side*(.413+.141*sin(u))
             cz=.714+.142*cos(u)
             pts=[]
@@ -374,3 +374,138 @@ def balcony(t,w):
         t.b(w*.479*side,-1.031,.381,.234,.23,1.079,'e8d5b1')
         t.b(w*.479*side,-.572,.89,.26,1.15,.169,'faefd5')
     t.b(0,-1.037,.89,w,.291,.169,'faefd5')
+
+
+def _leafy(f,seed=1,flowers=False,count=50):
+    """Broadleaf spray. Overlapping leaf fans break up the shrub silhouette."""
+    rng=Random(seed)
+    for k in range(3):
+        f.lathe([(.11,-.163),(.286,-.099),(.339,.041),(.22,.187),(.041,.265)],
+                6,False,(.178*cos(k*TAU/3),.178*sin(k*TAU/3),-.03))
+    for i in range(count):
+        a=rng.random()*TAU
+        h=rng.uniform(-.63,.86)
+        dr=sqrt(1-h*h)
+        r=rng.uniform(.325,.521)
+        x,y,z=.8*r*dr*cos(a),.8*r*dr*sin(a),h*.31
+        u,v=.079*sin(a),-.079*cos(a)
+        tip=(x+.146*cos(a)*dr,y+.146*sin(a)*dr,z+.13*h)
+        col=rng.choice(('#839657','#71833d','#536e35','#809943','#9dae65'))
+        if flowers and i%6==0:
+            col=rng.choice(('#f05f4e','#fecb87','#f6a9ac','#e14e62'))
+        mid=(x,y,z+.054)
+        pts=[(x-.114*cos(a),y-.114*sin(a),z),(x+u,y+v,z),tip,(x-u,y-v,z)]
+        ids=f.loop(pts+[mid],col)
+        for j in range(4):
+            f.i.append((ids[j],ids[(j+1)%4],ids[4]))
+
+
+def _olive(f):
+    rng=Random(77)
+    f.branch((0,0,0),(-.11,.07,.967),.215,.193,'#66472d',9)
+    f.branch((-.11,.07,.95),(.062,0,1.91),.194,.163,'#674329',8)
+    for i in range(7):
+        a=i*2.4
+        u,v=cos(a),sin(a)
+        h=2.73+.46*sin(a*2.7)
+        f.branch((.04,0,1.74),(.68*u,.68*v,h-.317),.114,.076,'#674926',6)
+        for j in (-1,1):
+            d=u+j*v*.341
+            e=v-j*u*.341
+            f.branch((.68*u,.68*v,h-.317),(d*1.35,e*1.35,h+.377),.078,.03,'#745132',5)
+            f.lathe([(.25,-.33,'#35502c'),(.81,.13,'#4a6933'),(.776,.627,'#5b7735'),
+                     (.6,.889,'#799442'),(.092,1.04,'#8ca958')],7,False,
+                    (d*1.109,e*1.109,h+.159))
+            for k in range(28):
+                angle=rng.uniform(-1.91,1.91)+a
+                q=rng.uniform(-.841,1.038)
+                r=.84*sqrt(max(0,1-q*q*.81))
+                x=d*1.109+r*cos(angle)
+                y=e*1.109+r*sin(angle)
+                z=h+.546+.681*q
+                col=rng.choice(('#889e48','#7d923d','#638237','#608437','#5d7a35'))
+                if q<0:
+                    col=rng.choice(('#517438','#53733a','#344c28'))
+                if k==0:
+                    f.lathe([(.061,-.11),(.105,0),(.055,.091)],5,True,(x,y,z))
+                va=.137*sin(angle)
+                vb=-.137*cos(angle)
+                center=((x+.092*cos(angle)),(y+.092*sin(angle)),z+.08)
+                pts=[(x+va,y+vb,z-.129),(x+.18*cos(angle),y+.18*sin(angle),z+.02),
+                     (x-va,y-vb,z+.061),(x-.064*cos(angle),y-.064*sin(angle),z+.147)]
+                ids=f.loop(pts+[center],col)
+                for m in range(4):
+                    f.i.append((ids[m],ids[(m+1)%4],ids[4]))
+
+
+def olive(t):
+    place(t,'leaf_olive',_olive,0,0,0,1,1,1,'ffffff')
+    for i in range(13):
+        v=t.at(0,0,0,i*137.5)
+        v.e(1.798,.155*sin(i),3.021+.541*sin(i*2.7),.184,.181,.197,'fbb22f')
+
+
+def _cypress(f):
+    rng=Random(113)
+    points=[]
+    for i in range(15):
+        a=i/14
+        z=.142+.859*a
+        radius=.006+.09*(sin(pi*(a**.66))**.54)
+        ring=[]
+        for j in range(10):
+            b=j*TAU/10
+            r=radius*rng.uniform(.783,1.16)
+            ring.append((r*cos(b)+.016*a**2,r*sin(b),z+rng.uniform(-.034,.034)*(1-a)))
+        points.append(f.loop(ring,('#23492c','#315335','#365b34','#3c613d')[min(int(a*4),3)]))
+    f.loft(points)
+    for j in range(64):
+        a=j*2.398
+        h=rng.uniform(.051,.94)
+        radius=.005+.088*(sin(pi*h**.66)**.54)
+        r=radius*rng.uniform(.81,1.18)
+        x=r*cos(a)+.016*h**2
+        y=r*sin(a)
+        z=.147+h*.86
+        col=rng.choice(('#385c2a','#25452c','#487036','#345a2b','#2c5333'))
+        dx,dy=-sin(a)*.026,cos(a)*.026
+        pts=[(x+dx,y+dy,z-.039),(x-dx,y-dy,z-.04),(x*.932,y*.932,z+.05),
+             (x*1.131,y*1.132,z)]
+        ids=f.loop(pts,col)
+        f.i.extend([(ids[1],ids[0],ids[3]),(ids[3],ids[0],ids[2]),(ids[1],ids[3],ids[2])])
+
+
+def cypress(t,h):
+    place(t,'leaf_cypress',_cypress,0,0,0,h,h,h,'ffffff',a=(t.x*28+t.y*17)%360)
+
+
+def foliage(t,x,y,z,w,d,h,a=0,flowers=False):
+    place(t,'leaf_spray'+str(int(flowers)),lambda f:_leafy(f,17,flowers,41),
+          x,y,z,w,d,h,'ffffff',a=a)
+
+
+def _ivy(f):
+    rng=Random(640)
+    for j in range(8):
+        h=rng.uniform(.261,.991)
+        x0=j/8-.433
+        p=(x0,0,0)
+        for i in range(10):
+            x=x0+.053*sin(i*1.744+j)
+            y=-.01-.082*sin(i*pi/10)*rng.uniform(.33,1)
+            z=-i*h*.1
+            col=rng.choice(('#7e9638','#415e29','#54732d','#9ba849','#617c34'))
+            q=(x,y,z)
+            if i%2==0:
+                f.branch(p,q,.0072,.0048,'#54692b',3)
+                p=q
+            side=(-1)**i
+            side2=rng.uniform(.058,.118)
+            tip=(x+side*side2*.638,y-.026,z-.177)
+            verts=[(x,y,z),(x+.071,y-.017,z-.037),tip,(x-.063,y-.018,z-.04)]
+            f.face(verts[::-1],col)
+            f.face(verts,col)
+
+
+def ivy(t,w,h):
+    place(t,'leaf_ivy',_ivy,0,0,0,w,.718,h,'ffffff')
