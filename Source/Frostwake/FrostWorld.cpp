@@ -1,4 +1,5 @@
 #include "FrostWorld.h"
+#include "FrostRules.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/BoxComponent.h"
@@ -283,7 +284,7 @@ void AFrostWorld::BeginPlay()
                     continue;
                 }
                 const int32 Index = FCString::Atoi(*Left.Mid(1));
-                if (Index < 0 || Index >= 96)
+                if (Index < 0 || Index >= Frost::Size)
                 {
                     continue;
                 }

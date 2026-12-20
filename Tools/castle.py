@@ -458,3 +458,209 @@ def rose(t,r):
         t.b(0,-1.11,0,.072*r,.18,.565*r,LIT,p=i*45,g=1.13)
 
 
+
+def arch(t,w,spring,crown,depth,strip,col=IVORY,posts=True):
+    """Semicircular Roman arch formed by voussoirs."""
+    sections = 14 if w>7 else 8
+    for side in (-1,1):
+        if posts and spring>0:
+            t.b(side*w*.5,0,spring*.5,strip,depth,spring,col)
+            t.b(side*w*.5,0,spring,strip*1.42,depth*1.19,strip*.67,col)
+    last=(-w*.5,spring)
+    for i in range(1,sections+1):
+        a = pi*i/sections
+        pt = (-w*.5*cos(a),spring+(crown-spring)*sin(a))
+        t.stroke(*last,*pt,0,strip,depth,col)
+        last=pt
+    t.b(0,0,crown,strip*1.3,depth*1.27,strip*1.41,ASHLAR)
+
+
+def lancet(t,w,h,lit=True,ornate=False):
+    """A round-topped arcade window beneath a stone hood."""
+    z=h-w*.5
+    t.b(0,-.072,z*.5,w,.165,z,SLIT)
+    t.c(0,-.072,z,w,w,.165,SLIT,r=90)
+    t.b(0,-.127,0,w*1.26,.397,.17,IVORY)
+    if lit:
+        t.b(0,-.174,z*.535,w*.72,.061,z*.854,LIT,g=.37)
+        t.c(0,-.174,z*.935,w*.72,w*.72,.061,LIT,r=90,g=.37)
+        t.b(0,-.216,h*.471,.096,.066,h*.91,BEAM)
+        t.b(0,-.216,z,w,.08,.113,BEAM)
+    if ornate:
+        arch(t.at(0,-.162),w*1.075,z,h+.071,.24,.128*w)
+
+
+def column(t,h,w=.71,hard=True):
+    t.b(0,0,.38,w*1.32,w*1.32,.76,ASHLAR)
+    t.b(0,0,.81,w*1.54,w*1.54,.22,IVORY)
+    t.c(0,0,h*.51,w,w,h*.91,IVORY)
+    if hard:
+        t.b(0,0,.97,w*.91,w*.91,1.94,ASHLAR,hard=True)
+    t.c(0,0,h-.36,w*1.24,w*1.24,.23,ASHLAR)
+    t.c(0,0,h-.18,w*1.52,w*1.52,.27,IVORY)
+    t.b(0,0,h,w*1.77,w*1.77,.21,MARBLE)
+
+
+def dome(t,d,lantern=True,roof=ROOF):
+    """Ribbed terracotta cupola and a marble lantern above a round drum."""
+    t.c(0,0,0,d*1.17,d*1.17,.071*d,IVORY)
+    t.c(0,0,.128*d,d*1.02,d*1.02,.216*d,CREAM)
+    t.c(0,0,.239*d,d*1.072,d*1.072,.034*d,ASHLAR)
+    t.e(0,0,.217*d,d,d,d*1.117,roof)
+    for i in range(12):
+        u=t.at(0,0,0,i*30)
+        u.b(0,-.51*d,.133*d,.097*d,.021*d,.135*d,SLIT)
+        u.c(0,-.51*d,.2*d,.097*d,.097*d,.021*d,SLIT,r=90)
+        u.b(0,-.521*d,.14*d,.017*d,.027*d,.167*d,ORE)
+        side=t.at(0,0,0,i*30+15)
+        old=(d*.5,.227*d)
+        for j in range(1,6):
+            a=j*pi/10
+            pt=(d*.5*cos(a),.217*d+d*.558*sin(a))
+            side.stroke(*old,*pt,0,d*.022,d*.022,IVORY)
+            old=pt
+    if lantern:
+        t.c(0,0,d*.77,d*.262,d*.262,d*.057,ASHLAR)
+        t.c(0,0,d*.86,d*.183,d*.183,d*.171,TEAL)
+        for j in range(8):
+            t.at(0,0,0,j*45).c(0,d*.095,d*.863,d*.028,d*.028,d*.17,IVORY)
+        t.c(0,0,d*.943,d*.265,d*.265,d*.039,MARBLE)
+        t.e(0,0,d*.951,d*.221,d*.221,d*.218,roof)
+        t.e(0,0,1.078*d,.053*d,.053*d,.053*d,GOLD)
+
+
+def tiled_roof(t,w,d,h,det=False):
+    """Long roof with shallow terracotta slopes and pantile ridge caps."""
+    run=d*.5+.58
+    rise=run*.34
+    a=degrees(atan2(rise,run))
+    for side in (-1,1):
+        t.b(0,side*run*.5,h+rise*.5,w+1.16,hypot(run,rise),.29,ROOF,r=-a*side)
+        t.b(0,side*run,h-.12,w+1.32,.29,.4,TILE)
+        if det:
+            count=int(w/.62)
+            for j in range(count+1):
+                x=(w+.8)*(j/count-.5)
+                t.c(x,side*run*.5,h+rise*.5+.138,.133,.133,hypot(run,rise),TILE,r=90-a*side)
+    t.c(0,0,h+rise+.06,.41,.41,w+1.31,TILE,p=90)
+    for j in range(5):
+        t.b(0,0,h+(j+.21)*rise*.2,w,run*(1.74-j*.379),rise*.24,OCHRE)
+
+
+def shutter(t,w,h,color=FIR,balcony=False,open_=True):
+    t.b(0,-.058,h*.5,w,.17,h,SLIT)
+    t.b(0,-.108,h+.11,w*1.236,.331,.22,IVORY)
+    t.b(0,-.178,-.07,w*1.321,.468,.16,IVORY)
+    if open_:
+        t.b(0,-.169,h*.56,.077,.069,h*.88,WOOD)
+        t.b(0,-.169,h*.57,w,.069,.072,WOOD)
+    for side in (-1,1):
+        x=side*w*(.736 if open_ else .25)
+        t.b(x,-.172,h*.51,w*.449,.124,h*.989,color)
+        for f in (.113,.875):
+            t.b(x,-.243,h*f,w*.443,.075,.105,BEAM)
+    if balcony:
+        t.b(0,-.49,-.19,w*2.18,1.37,.27,IVORY)
+        t.b(0,-1.06,.86,w*2.08,.099,.13,FOOT)
+        for i in range(-4,5):
+            t.b(i*w*.249,-1.06,.394,.055,.074,.89,FOOT)
+        for side in (-1,1):
+            t.b(side*w,-.58,.86,.11,.99,.13,FOOT)
+            t.b(side*w*.738,-.326,-.452,.24,.57,.44,ASHLAR)
+
+
+def villa(t,w,d,h,wall,shade=FIR,detail=1,door=True,hard=True):
+    """A merchant house, facing local -Y. The front wall lies at Y=0."""
+    t.b(0,d*.5,h*.5,w,d,h,wall,hard=hard)
+    t.b(0,d*.5,.63,w+.111,d+.121,1.26,STONE)
+    t.b(0,d*.5,h-.34,w+.414,d+.515,.37,IVORY)
+    t.b(0,d*.5,h-.11,w+.677,d+.724,.24,ASHLAR)
+    tiled_roof(t.at(0,d*.5),w,d,h,detail>1)
+    for i in (-1,1):
+        t.b(i*(w*.5-.22),-.077,h*.477,.5,.214,h*.952,ASHLAR)
+    t.b(w*.237,d*.479,h+1.16,1.08,1.27,3.32,UMBER)
+    t.b(w*.237,d*.479,h+2.861,1.36,1.53,.28,IVORY)
+    if door:
+        doorway(t,2.19,3.24,shade)
+    else:
+        shutter(t.at(0,0,1.52),1.42,2.04,shade,False,False)
+    for side in (-1,1):
+        shutter(t.at(w*.333*side,0,1.45),1.37,2.18,shade,False,detail>0)
+    levels=max(0,int((h-4.1)/3.25))
+    for i in range(levels):
+        z=4.78+i*3.28
+        t.b(0,-.093,z-.422,w+.38,.274,.199,IVORY)
+        if detail or i==0:
+            for j in range(-1,2):
+                shutter(t.at(w*.318*j,0,z),1.33,2.12,shade,
+                        detail>0 and j==0 and i==0,(j+i)%3!=1)
+        else:
+            for j in range(-1,2):
+                t.b(w*.318*j,-.062,z+1,1.31,.16,2.06,SLIT)
+    if detail>1:
+        for side in (-1,1):
+            for z in (1.43,4.83):
+                shutter(t.at(side*w*.5,d*.5,z,90*side),1.49,2.08,shade)
+
+
+def railing(t,w,hard=True):
+    t.b(0,0,.512,w,.51,1.024,ASHLAR,hard=hard)
+    t.b(0,0,1.08,w,.694,.179,IVORY)
+    count=round(w/5)
+    for j in range(count):
+        x=w*((j+.5)/count-.5)
+        t.b(x,0,.682,.73,.73,1.364,STONE)
+        t.b(x,0,1.396,.87,.87,.183,IVORY)
+
+
+def palazzo(t):
+    """An elevated loggia carries the civic clock across the tramway."""
+    t.b(0,54,23.32,24,9,12.64,OCHRE)
+    t.b(0,54,17.52,25.07,10.23,1.05,IVORY)
+    t.b(0,54,18.23,25.29,10.41,.39,ASHLAR)
+    t.b(0,54,29.47,26,10.62,.74,IVORY)
+    t.b(0,54,30,26.28,10.87,.34,ROOF)
+    for y in (50,57.91):
+        arch(t.at(0,y),23.6,8.08,16.82,1.79,1.28,IVORY,False)
+        for i in (-1,1):
+            for j in range(1,6):
+                x=j*2
+                z=8.08+8.74*(1-(x/11.8)**2)**.5
+                t.b(i*x,y,(17.56+z)*.5,1.96,1.18,17.58-z,ASHLAR)
+    clock(t.at(0,49.34,23.63),4.41)
+    dome(t.at(0,54,30.51),17.91,True)
+    for side in (-1,1):
+        for x in (7,9.93):
+            lancet(t.at(side*x,49.5,19.6),1.61,6.7,True,True)
+        u=t.at(side*17.58,46.25)
+        u.b(0,5.83,10.18,12,11.66,20.36,PEACH,hard=True)
+        u.b(0,5.83,.88,12.37,11.96,1.76,STONE)
+        for z in (1.81,7.43,13.92,19.9):
+            u.b(0,5.83,z,12.52,12.17,.42,IVORY)
+            u.b(0,5.83,z+.31,12.92,12.56,.21,ASHLAR)
+        tiled_roof(u.at(0,5.83),12.53,11.94,20.51,True)
+        for x in (-4,0,4):
+            lancet(u.at(x,0,14.91),1.97,3.89,x==0,True)
+            lancet(u.at(x,0,8.58),2.03,4.33,x!=0,True)
+        for j in range(4):
+            x=4*j-6
+            column(u.at(x,-.48),5.51,.74)
+            if j<3:
+                arch(u.at(x+2,-.48),4,5.51,7.32,.69,.416,IVORY,False)
+        doorway(u,2.68,4.42,TEAL)
+        for x in (-4,4):
+            shutter(u.at(x,0,1.52),1.41,2.75,FIR)
+            lamp(u.at(x,-.69),4.87,big=.84)
+        for x in (-2,2):
+            pennant(u.at(x,-.63,17.64),1.34,7.51,RED)
+        villa(t.at(side*31.53,48),14.84,9.62,11.48,CREAM,TEAL,1)
+        villa(t.at(side*45.63,49),12.95,8.81,8.19,ROSE,FIR,1)
+        railing(t.at(side*58.5,57.97),13)
+    railing(t.at(0,58.25),23.44)
+
+
+def build(s):
+    t=Bay(s)
+    ground(t)
+    palazzo(t)
+    smithy(t)

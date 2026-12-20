@@ -16,7 +16,8 @@ static_assert(sizeof(int) == 4, "Frostwake needs 32-bit words");
 //   10..18 pipe masks NESW = 1/2/4/8, 19..20 cursors (top-left is 0)
 //   25 song length; 31..33 signed truck positions; 41,42 compass octants
 //   48 shutter clock; 50 relays done; 57 dispatch clock; 68 brake clock
-//   70..75 bell log in performance order. All clocks use a fixed 10 Hz.
+//   59 selected feed; 60 pulse progress; 70..75 bell log in order.
+//   76..81 post inlets; 82..87 valve strokes. All clocks use a fixed 10 Hz.
 enum System { Foundry = 1, Belfry = 2, Yard = 4, Survey = 8, Relay = 16, Rescue = 32 };
 constexpr int CoreSystems = Foundry | Belfry | Yard | Survey | Relay;
 constexpr int Ready = 4063; // all eleven systems, excluding the brake bit
@@ -86,7 +87,9 @@ inline void clearSong(int* s)
     for (int i = 70; i <= 75; ++i) s[i] = 0;
 }
 inline void releaseScopes(int* s) { s[7] = s[47] = s[48] = 0; }
-inline void releaseDispatch(int* s) { s[57] = s[58] = 0; }
+inline void releaseDispatch(int* s) { s[57] = s[58] = s[60] = 0; }
+inline int pulseLength(const int* s) { return 1+s[50]/2; }
+inline int valve(const int* s, int step) { return (s[82+s[50]] & (1 << step)) ? 1 : -1; }
 inline void releaseBrakes(int* s) { s[5] = s[67] = s[68] = s[69] = 0; }
 
 enum Response
@@ -94,7 +97,7 @@ enum Response
     Quiet = 0, Locked, HeatOn, BellOn, BalanceOn, SightOn, LineOn, Home,
     ClearMusic, FirstLow, NowHigh, SwapHand, Dissonance, StopRail,
     ShutterSet, NeedMate, Glare, Dropped, SendRunner, LineCold, WrongPost,
-    NextPost, Safety, BrakeSet, TooTight, CarHeld, ReadOnly,
+    NextPost, Safety, BrakeSet, TooTight, CarHeld, WrongFeed, PulseLive, LostPressure,
     MaraTip, IvaTip, SolTip, ArnoTip, FenTip, PipTip, VesaTip
 };
 } // namespace Detail
@@ -160,6 +163,15 @@ inline void reset(int* s, int seed)
         last = pair;
         s[61+car*2] = (pair & 1) ? 1 : -1;
         s[62+car*2] = (pair & 2) ? 1 : -1;
+    }
+    // The runner sees each tap's inlet. Only dispatch sees how to bleed the
+    // spring pressure after connecting the correct feed. Later lines demand
+    // two and then three strokes before the relief valve seals.
+    s[59] = 1;
+    for (int j = 0; j < 6; ++j)
+    {
+        s[76+j] = 1 + rng.next(3);
+        s[82+j] = rng.next(8);
     }
 }
 
@@ -264,15 +276,20 @@ inline int act(int* s, int slot, int id, int dir)
     if (id >= 50 && id <= 56)
     {
         if (s[0] & Relay) return Locked;
-        if (dir < 0) return ReadOnly;
+        const int post = s[51+s[50]];
         if (id == 50)
         {
-            s[57] = 150; s[58] = hand;
+            if (s[57]) return PulseLive;
+            if (dir < 0) { s[59] = 1+s[59]%3; return Quiet; }
+            if (s[59] != s[76+post-51]) return WrongFeed;
+            s[57] = 120; s[58] = hand;
             return SendRunner;
         }
         if (!s[57]) return LineCold;
         if (hand == s[58]) return NeedMate;
-        if (s[51+s[50]] != id) return WrongPost;
+        if (post != id) return WrongPost;
+        if (dir != valve(s,s[60])) { releaseDispatch(s); return LostPressure; }
+        if (++s[60] < pulseLength(s)) return Quiet;
         releaseDispatch(s);
         s[2] |= 1 << (id-51);
         if (++s[50] == 6) { s[0] |= Relay; return LineOn; }
@@ -307,11 +324,11 @@ inline const char* feedback(int result)
     switch (result)
     {
         case Locked: return "Already secured.";
-        case HeatOn: return "Steam is flowing. The frozen drums turn.";
+        case HeatOn: return "Steam is flowing. The drive drums turn.";
         case BellOn: return "Three answering lamps. They heard the call!";
         case BalanceOn: return "The load lifts clear of the ravine.";
         case SightOn: return "Signal found. The pass lights up.";
-        case LineOn: return "All six pylons are carrying power.";
+        case LineOn: return "All six water lines feed the lift.";
         case Home: return "Brakes caught. All three cars are coming home.";
         case ClearMusic: return "Bells reset. Begin with a low note.";
         case FirstLow: return "Strike a low bell first (1 or 2).";
@@ -323,21 +340,23 @@ inline const char* feedback(int result)
         case NeedMate: return "Your partner must work the other end.";
         case Glare: return "Stray glints. Reverse the east flash order.";
         case Dropped: return "Shutter reopened.";
-        case SendRunner: return "Current live for 15 seconds. Call the post!";
-        case LineCold: return "Ask your partner to arm the dispatch table.";
-        case WrongPost: return "No current here. Try the called post.";
+        case SendRunner: return "Valve open for 12 seconds. Call the strokes!";
+        case LineCold: return "Tell dispatch your inlet and wait for pressure.";
+        case WrongPost: return "No pressure here. Try the called post.";
         case NextPost: return "Connected. Ask dispatch for the next post.";
-        case Safety: return "Restore all five systems first.";
+        case Safety: return "Restore all eleven systems first.";
         case BrakeSet: return "Brake held. Your partner has 6 seconds.";
         case TooTight: return "Load slipped. Read each other's gauges aloud.";
         case CarHeld: return "Car secured. Read the next load.";
-        case ReadOnly: return "Use E to send current.";
+        case WrongFeed: return "Wrong feed. Ask the runner for the inlet number.";
+        case PulseLive: return "Valve already open. Call the strokes in order.";
+        case LostPressure: return "Pressure lost. Ask dispatch to send again.";
         case MaraTip: return "Work in any order. Talk to each keeper for help.";
         case IvaTip: return "Follow the hot pipe. No loop can heat the drums.";
         case SolTip: return "A rise of 1 means 2 to 3. A rise of 3 means 1 to 4.";
         case ArnoTip: return "Move 2 t right and 5 t left: same chain, 3 less pull.";
-        case FenTip: return "Keep a list. Red-Ice-Gold pairs with Gold-Ice-Red.";
-        case PipTip: return "Missed the window? Reopen it. Lit posts stay lit.";
+        case FenTip: return "Keep a list. Red-Blue-Gold pairs with Gold-Blue-Red.";
+        case PipTip: return "The runner reads the inlet. Dispatch reads strokes.";
         case VesaTip: return "Say the order you see. Follow the order you hear.";
         default: return "";
     }
