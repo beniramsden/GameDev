@@ -5,6 +5,7 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "MeshDescription.h"
+#include "MeshUVChannelInfo.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
@@ -15,7 +16,7 @@ namespace FrostScenery
 {
 namespace
 {
-struct FGeometry
+struct FSourceGeometry
 {
     TArray<FVector3f> Positions;
     TArray<FVector3f> Normals;
@@ -49,9 +50,9 @@ struct FGeometry
 
 // A single 44-triangle bevelled block makes the masonry and timber trim
 // catch the low sun. Each face remains planar until the bevel begins.
-static FGeometry MakeDressedBlock()
+static FSourceGeometry MakeDressedBlock()
 {
-    FGeometry G;
+    FSourceGeometry G;
     for (int32 Corner = 0; Corner < 8; ++Corner)
     {
         const FVector3f S((Corner & 1) ? 1.f : -1.f, (Corner & 2) ? 1.f : -1.f, (Corner & 4) ? 1.f : -1.f);
@@ -59,7 +60,7 @@ static FGeometry MakeDressedBlock()
         {
             FVector3f N(0.f, 0.f, 0.f);
             N[Axis] = S[Axis];
-            G.Positions.Add(48.35f * S + 1.65f * N);
+            G.Positions.Add(S * 48.35f + N * 1.65f);
             G.Normals.Add(N);
         }
         G.ConvexFace(Corner*3, Corner*3+1, Corner*3+2);
@@ -82,9 +83,9 @@ static FGeometry MakeDressedBlock()
     return G;
 }
 
-static FGeometry MakeTurnedCylinder()
+static FSourceGeometry MakeTurnedCylinder()
 {
-    FGeometry G;
+    FSourceGeometry G;
     constexpr int32 Sides = 24;
     for (int32 Ring = 0; Ring < 4; ++Ring)
     {
@@ -115,7 +116,7 @@ static FGeometry MakeTurnedCylinder()
     return G;
 }
 
-static bool Decode(const FJsonObject& Data, FGeometry& G)
+static bool Decode(const FJsonObject& Data, FSourceGeometry& G)
 {
     const auto& P = Data.GetArrayField(TEXT("p"));
     const auto& N = Data.GetArrayField(TEXT("n"));
@@ -149,7 +150,11 @@ static bool Decode(const FJsonObject& Data, FGeometry& G)
         const int32 A = int32(I[J]->AsNumber()), B = int32(I[J+1]->AsNumber()), D = int32(I[J+2]->AsNumber());
         if (!G.Positions.IsValidIndex(A) || !G.Positions.IsValidIndex(B) || !G.Positions.IsValidIndex(D))
             return false;
-        G.AddTriangle(A,B,D);
+        // Detailed cap seams may share a point after export quantization.
+        // Do not submit their zero-area triangles to the mesh builder.
+        const FVector3f Cross = FVector3f::CrossProduct(
+            G.Positions[B]-G.Positions[A], G.Positions[D]-G.Positions[A]);
+        if (Cross.SizeSquared() > 1.e-20f) G.AddTriangle(A,B,D);
     }
     return !G.Indices.IsEmpty();
 }
@@ -158,7 +163,7 @@ static bool Decode(const FJsonObject& Data, FGeometry& G)
 // collect the transient render resources with their instanced components.
 struct FSourceLibrary
 {
-    TArray<FGeometry> Forms;
+    TArray<FSourceGeometry> Forms;
     TMap<FString,int32> Names;
 
     FSourceLibrary()
@@ -178,7 +183,7 @@ struct FSourceLibrary
         for (const auto& Entry : Root->Values)
         {
             const auto& Data = Entry.Value->AsObject();
-            FGeometry G;
+            FSourceGeometry G;
             if (Data.IsValid() && Decode(*Data,G))
             {
                 const int32 Index = Forms.Add(MoveTemp(G));
@@ -212,7 +217,7 @@ UStaticMesh* BuildShape(int32 Id, UMaterialInterface* Surface)
     const int32 Index = Id - DressedBlock;
     const auto& Forms = Library().Forms;
     if (!Forms.IsValidIndex(Index)) return nullptr;
-    const FGeometry& G = Forms[Index];
+    const FSourceGeometry& G = Forms[Index];
     FMeshDescription Description;
     FStaticMeshAttributes Attributes(Description);
     Attributes.Register();
@@ -228,9 +233,14 @@ UStaticMesh* BuildShape(int32 Id, UMaterialInterface* Surface)
     Description.ReserveNewTriangles(G.Indices.Num()/3);
 
     UStaticMesh* Mesh = NewObject<UStaticMesh>(GetTransientPackage(), NAME_None, RF_Transient);
-    const FName SlotName = Mesh->AddMaterial(Surface);
+    FStaticMaterial& Slot = Mesh->GetStaticMaterials().AddDefaulted_GetRef();
+    Slot.MaterialInterface = Surface;
+    Slot.MaterialSlotName = FName(TEXT("Paint"));
+    // Runtime meshes bypass the editor's UV density pass. Supply the one
+    // metre per UV used by UV0, including when running a packaged client.
+    Slot.UVChannelData = FMeshUVChannelInfo(100.f);
     const FPolygonGroupID Group = Description.CreatePolygonGroup();
-    Attributes.GetPolygonGroupMaterialSlotNames()[Group] = SlotName;
+    Attributes.GetPolygonGroupMaterialSlotNames()[Group] = Slot.MaterialSlotName;
 
     TArray<FVertexInstanceID> Points;
     Points.Reserve(G.Positions.Num());

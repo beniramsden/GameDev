@@ -167,7 +167,11 @@ const viewVertex = `
       p.y+=.023*sin(world.z*4.+world.y+clock*1.8);
     }
     if(surface.y==9.){
-      p.z+=.006*sin(clock*2.+instanceMatrix[3].x*3.)*smoothstep(.65,1.21,local.z);
+      // Keep feet firmly on the paving while the chest rises and settles.
+      float phase=clock*1.91+instanceMatrix[3].x*2.71;
+      float chest=smoothstep(.72,1.31,local.z);
+      p.z+=.009*sin(phase)*chest;
+      p.xy+=basis[0].xy*.009*cos(phase*.72)*chest;
     }
 
     #else
@@ -235,6 +239,7 @@ const viewFragment = `
     float type=floor(finish.y+.5);
     vec3 a=abs(n);
     vec2 uv=tiled;
+    if(type==7.)uv=vec2(world.x+.51*world.y,world.z+.28*world.y);
     vec2 slope= a.z>.67 ? ray.xy : (a.x>a.y?ray.yz:ray.xz);
     // A single relief offset in the direction of view unifies the stone
     // cracks, reflected light and shadows without costly iterative tracing.
@@ -254,7 +259,7 @@ const viewFragment = `
     vec3 sampleAt=world+normalW*.41;
     float cover=overhead(sampleAt,vec2(1.28,.21))+overhead(sampleAt,vec2(-.34,1.34))
                 +overhead(sampleAt,vec2(-1.44,-.47))+overhead(sampleAt,vec2(.22,-1.51));
-    float skyVisibility=1.-cover*.168;
+    float skyVisibility=1.-cover*.145;
     float direct=max(0.,dot(n,sunDir));
     float light=sunlight(max(0.,dot(normalW,sunDir)));
     vec4 pool=texture2D(lightMap,world.xy/160.+.5);
@@ -269,9 +274,9 @@ const viewFragment = `
     ao*=1.-.56*max(0.,1.-dot(offset,offset)*2.2)*foot;
     float flicker=1.+.04*sin(clock*9.8+world.x)+.023*cos(clock*14.+world.y);
     vec3 warm=pool.rgb*(1.-smoothstep(2.4,6.,world.z))*flicker;
-    vec3 skyLight=mix(vec3(.31,.214,.143),vec3(.217,.271,.344),.5+.5*n.z);
+    vec3 skyLight=mix(vec3(.336,.223,.155),vec3(.218,.293,.387),.5+.5*n.z);
     skyLight+=max(0.,-n.y)*vec3(.073,.076,.091);
-    vec3 directLight=vec3(2.11,1.63,1.04);
+    vec3 directLight=vec3(2.48,1.92,1.25);
     vec3 illumination=skyLight*skyVisibility*ao+light*direct*directLight;
     illumination+=warm*vec3(.71,.429,.21);
     vec3 halfRay=normalize(sunDir-ray);
@@ -287,7 +292,11 @@ const viewFragment = `
       sheen=vec3(pow(wave,4.))+skyLight*edgeLight*1.36;
     }
     if(type==7.) illumination+=vec3(.396,.411,.078)*pow(max(0.,dot(ray,sunDir)),4.);
-    if(type==9.) illumination+=vec3(.13,.119,.103);
+    if(type==9.) {
+      float side=max(0.,dot(n,vec3(.767,-.135,.627)));
+      illumination+=vec3(.092,.083,.08)+side*vec3(.246,.206,.171);
+      sheen+=vec3(.064,.043,.022)*edgeLight*skyVisibility;
+    }
     vec3 border=limit-abs(edge);
     float nearest=min(border.x,min(border.y,border.z));
     float bevel=finish.z*(1.-smoothstep(.0,.023,nearest));
@@ -306,8 +315,8 @@ const viewFragment = `
     shaded+=glow*flicker*base*base*vec3(1.66,1.27,1.02);
     // Film response in linear light. Preserve fine sunlit material detail.
     vec3 lit=pow(shaded*(1.+shaded*.166)/(shaded+.963),vec3(.4545));
-    vec3 mist=mix(vec3(.678,.702,.724),horizon(ray),smoothstep(1.,151.,dist));
-    float air=max(0.,dist-2.)*.0067;
+    vec3 mist=mix(vec3(.642,.677,.701),horizon(ray),smoothstep(1.,151.,dist));
+    float air=max(0.,dist-2.)*.00635;
     float fog=min(.93,1.-exp(-air*(.67+air*.38)));
     float rim=pow(max(0.,dot(ray,sunDir)),9.);
     mist+=vec3(.281,.199,.089)*rim;
@@ -618,7 +627,7 @@ function chamferedCube() {
   return geo;
 }
 
-function geometryFor(shape,source) {
+function geometryFor(shape,source,low=false) {
   if(source) {
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(source.p,3));
@@ -628,9 +637,9 @@ function geometryFor(shape,source) {
     return geo;
   }
   if(shape==='box') return chamferedCube();
-  if(shape==='cyl')return new T.CylinderGeometry(.5,.5,1,16).rotateX(Math.PI/2);
-  if(shape==='cone')return new T.ConeGeometry(.5,1,16).rotateX(Math.PI/2);
-  return new T.SphereGeometry(.5,10,7).rotateX(Math.PI/2);
+  if(shape==='cyl')return new T.CylinderGeometry(.5,.5,1,low?10:16).rotateX(Math.PI/2);
+  if(shape==='cone')return new T.ConeGeometry(.5,1,low?10:16).rotateX(Math.PI/2);
+  return new T.SphereGeometry(.5,low?8:10,low?5:7).rotateX(Math.PI/2);
 }
 function batch(rows,shape,material,dynamic,source) {
   const geo = geometryFor(shape,source);
@@ -661,12 +670,13 @@ function batch(rows,shape,material,dynamic,source) {
       index++;
     }
     mesh.count = index;
+    mesh.visible=!!index;
+    if(dynamic && index)mesh.computeBoundingSphere();
     mesh.instanceMatrix.needsUpdate = true;
     if(mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     finish.needsUpdate = true;
   }
   if(dynamic) {
-    mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.count=0;
   } else {
@@ -679,7 +689,7 @@ function batch(rows,shape,material,dynamic,source) {
 // Software WebGL executes instanced draws serially. Pre-transform the
 // unchanging walls in that mode to keep each district a single draw.
 function staticGeometry(rows,shape,material) {
-  const source = geometryFor(shape);
+  const source = geometryFor(shape,null,true);
   const count = source.attributes.position.count;
   const attrs = {}, geometry = new T.BufferGeometry();
   for(const [key,n] of Object.entries({position:3,normal:3,bakedColor:3,surface:4,uvTiled:2})) {
@@ -853,9 +863,9 @@ function filmPass(renderer,camera) {
         }
         c+=bloom*.065;
         vec2 lens=st-.5;
-        c=(c-.423)*1.051+.43;
+        c=(c-.395)*1.084+.42;
         c*=1.019-.54*dot(lens,lens);
-        c=mix(vec3(grey(c)),c,.947);
+        c=mix(vec3(grey(c)),c,1.046);
         gl_FragColor=vec4(c,1.);
       }
     `
@@ -985,7 +995,29 @@ export function createView(canvas,world,meshes={}) {
   const origin = new T.Matrix4(), lift = new T.Matrix4();
   const devices = new Map(),cars=new Map([['car',lift]]);
   let first = true, lastLift=-1;
+  let inMotion=false, fullAt=0, previousYaw=0, previousPitch=0;
+  let quality=1, frameAverage=.018, sampled=0;
   function render(eye,actor,state,time,dt) {
+    // Keep the compositor and controls responsive on integrated graphics.
+    // Avoid including the menu's deliberately capped animation cadence.
+    if(software) {
+      const moving=eye.z<2.1 && !first && (eye.moving ||
+          Math.abs(previousYaw-eye.yaw)+Math.abs(previousPitch-eye.pitch)>.03);
+      if(moving)fullAt=time+.34;
+      if(inMotion!==(time<fullAt)){
+        inMotion=time<fullAt;
+        resize();
+      }
+      previousYaw=eye.yaw;previousPitch=eye.pitch;
+    }else if(eye.z<2.1 && dt>0 && dt<.22){
+      frameAverage=frameAverage*.945+dt*.055;
+      if(++sampled>72){
+        sampled=0;
+        const next=frameAverage>.037?Math.max(.55,quality-.15):
+                   frameAverage<.019?Math.min(1,quality+.07):quality;
+        if(next!==quality){quality=next;resize();}
+      }
+    }
     let refresh=first;
     for(const [key,{mode,slot,val}] of conditions){
       const v=state[slot]||0;
@@ -1016,7 +1048,8 @@ export function createView(canvas,world,meshes={}) {
   }
   function resize() {
     const width=canvas.clientWidth||window.innerWidth,height=canvas.clientHeight||window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio||1,1.6,Math.sqrt((software?830000:2950000)/(width*height)));
+    const budget=software?(inMotion?205000:774000):2830000;
+    const dpr = quality*Math.min(window.devicePixelRatio||1,1.6,Math.sqrt(budget/(width*height)));
     camera.aspect=width/height;
     camera.fov=68+18*Math.max(0,Math.min(1,1.8-camera.aspect*1.8));
     camera.updateProjectionMatrix();

@@ -195,11 +195,20 @@ def ground(t):
         for s in (-1,1):
             u.b(s*.44,4.2,0,.15,4.3,.015,ORE,a=s*12)
         u.b(0,6.42,0,.59,.59,.015,GOLD,a=45)
-    # Central promenade. Curb stones and alternating long slabs.
-    for x in (-1,1):
-        for y in list(range(-57,-16,2))+list(range(17,49,2)):
-            t.b(x*4.43,y,.023,.43,1.966,.036,STONE)
-            t.b(x*4.15,y,.022,.085,1.96,.028,ORE)
+    # A slab-paved, limestone avenue narrow enough to read at eye level.
+    for side in (-1,1):
+        for y in range(-50,-16,2):
+            x=side*3.328
+            t.b(x,y,.061,.371,1.981,.115,IVORY)
+            t.b(side*5.276,y,.052,3.482,1.996,.105,ASHLAR)
+        for y in range(17,49,2):
+            t.b(side*4.43,y,.042,.43,1.968,.061,IVORY)
+    rng=Random(961)
+    for i in range(32):
+        y=-49.5+i
+        for j in range(5):
+            x=(j-2)*1.242
+            t.b(x,y,.015,1.232,.986,rng.uniform(.044,.062),rng.choice((PATH,PATH,IVORY,ASHLAR)))
 
 
 def clock(t,r):
@@ -583,7 +592,14 @@ def palazzo(t):
             column(u.at(x,-.48),5.51,.74)
             if j<3:
                 arch(u.at(x+2,-.48),4,5.51,7.32,.69,.416,IVORY,False,True)
-        doorway(u,2.68,4.42,TEAL)
+        doorway(u.at(0,0,.94),2.68,3.87,TEAL)
+        # Steps to the closed magistrate's court; the tramway stays at grade.
+        for i in range(5):
+            u.b(0,-1.01-.35*i,.097*(5-i),9.46+.38*i,.355,.194*(5-i),
+                IVORY if i%2 else ASHLAR,hard=True)
+        art.pediment(u.at(0,-.611,7.62),11.746,2.573,2.974)
+        for x in (-5.53,5.53):
+            art.ivy(u.at(x,-.69,13.92),2.07,3.13)
         for x in (-4,4):
             shutter(u.at(x,0,1.52),1.41,2.75,FIR)
             lamp(u.at(x,-.69),4.87,big=.84)
@@ -598,25 +614,15 @@ def palazzo(t):
 def cypress(t,h,hard=True,detail=0):
     t.c(0,0,h*.22,.056*h,.056*h,.44*h,BEAM)
     if hard:
-        t.b(0,0,1.02,h*.052,h*.052,2.04,BEAM,hard=True)
-    t.e(0,0,h*.52,h*.218,h*.184,h*.754,FIR)
-    t.e(.009*h,0,h*.754,h*.137,h*.124,h*.492,FIR,p=1.7)
-    for i in range(detail):
-        a=i*2.4
-        z=.25+.616*i/detail
-        t.e(h*.061*sin(a),h*.057*cos(a),h*z,.097*h,.091*h,.21*h,
-            LEAF if i%3==0 else FIR,a=degrees(a),r=-12)
+        t.b(0,0,.48,h*.043,h*.043,.96,BEAM,hard=True)
+    art.cypress(t,h)
 
 
 def potted(t,col=ROOF,flowers=True,hard=True):
     t.b(0,0,.197,.563,.563,.394,STONE,hard=hard)
     art.urn(t,1.053,col)
     if flowers:
-        for i in range(8):
-            a=i*2.4
-            t.e(.284*cos(a),.284*sin(a),1.019+.124*sin(i),.669,.38,.435,LEAF,a=degrees(a))
-            t.e(.388*cos(a),.388*sin(a),1.194+.121*sin(i),.213,.182,.216,
-                ('ed455a','f8b145','ffebd8')[i%3])
+        art.foliage(t,0,0,1.116,1.41,1.27,1.567,flowers=True)
 
 
 def laundry(t,w,festival=False):
@@ -680,11 +686,7 @@ def market_ward(t):
         crate(t.at(side*18.03,-35.81,0,-8),1.27,col)
         keg(t.at(side*17.23,-34.52))
         handcart(t.at(side*19.91,-32.48,0,-12*side),col)
-        # Vertical accents on the corners frame the distant civic dome.
-        potted(t.at(side*6.52,-35.15),ROOF,False)
-        cypress(t.at(side*6.52,-35.15,.78),7.76 if side<0 else 8.89,False,15)
-        potted(t.at(side*7.47,-35.49))
-        potted(t.at(side*7.27,-34.28))
+        potted(t.at(side*7.91,-33.28))
         potted(t.at(side*11.41,-37.93))
         lamppost(t.at(side*6.02,-26.13,0,0 if side>0 else 180),col,True)
         laundry(t.at(side*20.02,-35.33,9.67,36*side),9.44)
@@ -849,15 +851,9 @@ def fountain(t):
 
 
 def lemon(t,hard=True):
-    t.b(0,0,1.48,.361,.361,2.96,BEAM,hard=hard)
-    for i in range(5):
-        u=t.at(0,0,0,137*i)
-        h=3.43+.65*sin(i*4.33)
-        u.stroke(0,1.9,1,h,0,.214,.244,WOOD)
-        u.e(.999,0,h+.49,2.679,2.38,2.44,LEAF,p=-9*i)
-        u.e(1.257,0,h+.98,2.14,1.81,1.79,OLIVE,p=6*i)
-        for j in range(4):
-            u.e(1.99,.55*sin(3*j+1),h+.66*cos(j*3.421),.216,.207,.241,'f3b325')
+    if hard:
+        t.b(0,0,.39,.354,.354,.78,BEAM,hard=True)
+    art.olive(t)
 
 
 def garden(t):
@@ -1028,6 +1024,63 @@ def arcade_square(t):
     laundry(t.at(0,-22.51,13.78),24.76,True)
 
 
+def via_del_sole(t):
+    """A close double colonnade opens onto the guilds and the civic dome."""
+    for side in (-1,1):
+        a=-90*side
+        facade=t.at(side*4.61,-37.22,0,a)
+        # Both inner edges face the street. The marble soffit carries a
+        # rooftop garden, with vines trailing down from the parapet.
+        gap=4.24
+        for j in range(4):
+            x=(j-1.5)*gap
+            column(facade.at(x),4.69,.79)
+            if j in (0,3):
+                column(facade.at(x,4.46),4.69,.73)
+                arch(facade.at(x,2.23,0,90),4.46,4.69,6.84,.801,.539,IVORY,False,True)
+            if j<3:
+                arch(facade.at(x+gap*.5),gap,4.69,6.84,.976,.606,IVORY,False,True)
+                facade.b(x+gap*.5,2.24,6.916,4.26,4.48,.36,IVORY)
+            if j in (1,2):
+                art.ivy(facade.at(x,-.691,7.49),1.65,2.97 if j==1 else 2.31)
+                art.ivy(facade.at(x+.883,-.661,7.48),1.42,1.33)
+        art.cornice(facade.at(0,2.23),6.926,14.06,5.88,.689)
+        facade.b(0,2.17,7.741,13.81,5.37,.421,ASHLAR)
+        for j in range(5):
+            x=(j-2)*2.88
+            art.foliage(facade,x,.23,8.06,3.23,1.14,1.64,j*74,flowers=j%2==1)
+        for j in (-1,1):
+            cypress(facade.at(4.76*j,2.14,7.81),5.2+j*.72,False)
+        # Narrow raised beds with actual carved mouldings and trailing foliage.
+        for y,length in ((-41.23,2.54),(-28.78,2.97),(-16.78,4.74)):
+            x=4.11 if y<-19 else 6.32
+            planter=t.at(side*x,y,0,a)
+            planter.b(0,0,.316,length,1.31,.632,ASHLAR,hard=True)
+            art.cornice(planter,.481,length+.26,1.476,.277)
+            planter.b(0,0,.742,length-.13,1.197,.117,GRASS)
+            for j in range(4):
+                art.foliage(planter,(j-1.51)*length*.235,0,.958,
+                            length*.393,1.326,1.31,j*91,flowers=j%2==1)
+            if y>-25:
+                cypress(planter.at(0,0,.49),7.381,False)
+        # Tall slender trees stand before the merchants' passage.
+        potted(t.at(side*4.46,-26.24),ASHLAR,False)
+        cypress(t.at(side*4.46,-26.24,.881),8.487 if side<0 else 7.886,False)
+        # Bright dyed linen spills over the balcony rails.
+        for i in (-1,1):
+            f=facade.at(i*4.44,-.47,7.946)
+            art.canopy(f.at(0,-.323,-2.154),2.25,.433,2.15,3,
+                       RED if side*i>0 else TEAL)
+            f.b(0,-.117,0,2.596,.181,.172,ORE)
+        # Garden vases at the entrance without obstructing the steward.
+        potted(t.at(side*5.48,-35.63),IVORY)
+        potted(t.at(side*9.024,-42.29),IVORY)
+        # A sunlit portico forms the near edge of the dispatch square.
+        for y in (-13.55,-7.64):
+            potted(t.at(side*7.18,y),IVORY,False)
+            cypress(t.at(side*7.18,y,.887),6.18 if y<-10 else 4.41,False)
+
+
 def build(s):
     t=Bay(s)
     ground(t)
@@ -1039,3 +1092,4 @@ def build(s):
     garden(t)
     outskirts(t)
     arcade_square(t)
+    via_del_sole(t)

@@ -5,7 +5,7 @@ loft follows the tailor's pattern from hem to collar. Sweeps along the body
 supply tapered limbs, fingers, embroidery and locks of hair. Surface colours
 are painted at the vertices so no shared texture atlas is required.
 """
-from math import atan2, cos, exp, hypot, pi, radians, sin, sqrt, tau
+from math import cos, exp, hypot, pi, radians, sin, sqrt, tau
 from functools import lru_cache
 
 IVORY = '#f9e6c6'
@@ -158,7 +158,7 @@ def portrait(m,who,skin,hair,accent):
     age=who in (1,3,4,9,12)
     blush=tint(skin,'#d65246',.38)
     shade=tint(skin,'#633128',.42)
-    jaw=.94 if woman else 1.05
+    jaw=(.934 if woman else 1.045)+(who%4-1.5)*.027
     # z, half width, cheek projection, back of skull
     profile=[
         (1.488,.021*jaw,.094,.047),(1.495,.036*jaw,.108,.009),
@@ -187,7 +187,7 @@ def portrait(m,who,skin,hair,accent):
         tip=bell(y/.012)*bell((z-1.577)/.011)*(.022 if woman else .028)
         wing=bell((abs(y)-.014)/.007)*bell((z-1.574)/.008)*.011
         chin=bell(y/.024)*bell((z-1.504)/.012)*.004
-        return x+.009*cheek-.005*orbit+bridge+tip+wing+chin
+        return x+.009*cheek-.005*orbit+(bridge+tip+wing)*(.92+.065*(who%4))+chin
 
     # Concentrate angular samples in the front quarter of the skull.
     samples=(14,20,26)[q]
@@ -207,7 +207,13 @@ def portrait(m,who,skin,hair,accent):
             cheek=bell((abs(y)-.054)/.025)*bell((z-1.586)/.026)
             orbit=bell((abs(y)-.036)/.03)*bell((z-1.624)/.022)
             paint=tint(skin,blush,cheek+.6*bell(y/.018)*bell((z-1.573)/.015))
-            paint=tint(paint,shade,.93*orbit+.97*bell((z-1.489)/.02))
+            nose=bell((abs(y)-.014)/.009)*bell((z-1.583)/.02)
+            shadow=.93*orbit+.97*bell((z-1.489)/.02)+.64*nose
+            shadow+=.59*bell((z-1.566)/.0065)*bell(y/.021)
+            if age:
+                shadow+=.24*bell((z-1.605)/.005)*bell((abs(y)-.039)/.018)
+            paint=tint(paint,shade,min(1,shadow))
+            paint=tone(paint,1+.119*bell(y/.008)*bell((z-1.602)/.029))
             if bearded:
                 bottom=1.549-.023*bell(y/.032)+.045*bell((abs(y)-.078)/.015)
                 paint=tint(paint,hair,max(0,min(1,(bottom-z)/.024)))
@@ -251,7 +257,7 @@ def portrait(m,who,skin,hair,accent):
         for k in range(7):
             t=k/6
             y=(.0145+.045*t)*sign
-            lift=(-.003 if who in (1,3,5) else .0016)*(t-.5)
+            lift=(-.008 if who in (1,3,5) else .005)*(t-.5)
             z=1.635+.005*sin(t*pi)+lift-.0024*t+sign*.0012
             points.append((face_x(y,z)+.0027,y,z))
             widths.append(.0007+.0034*bell((t-.31)/.53))
@@ -267,7 +273,7 @@ def portrait(m,who,skin,hair,accent):
     for j,color in enumerate((skin,lip,'#743b36',tone(lip,.84),skin)):
         row=[]
         for k in range(13):
-            t=(k-6)/6
+            t=(k-6)/6.25
             y=.024*t
             bow=(.006-.0022*bell(t/.21))*(1-t*t)
             smile=.0039 if who in (5,6,7,8,10) else .001
@@ -280,11 +286,15 @@ def portrait(m,who,skin,hair,accent):
         for sign in (-1,1):
             m.sweep([(.122,sign*.003,1.556),(.12,sign*.018,1.553),(.107,sign*.033,1.54),
                      (.09,sign*.042,1.526)],[.005,.008,.006,.0017],hair,7,.81)
+        # Overlapping carved waves soften the jawline.
+        m.loft([(1.462,.023,.023,.071),(1.477,.047,.045,.069),
+                (1.501,.045,.064,.071),(1.521,.051,.066,.063),
+                (1.531,.023,.051,.079)],hair,16)
         for k in range(-4,5):
             y=k*.012
-            m.sweep([(.11-abs(y)*.48,y,1.526+abs(y)*.53),(.097-abs(y)*.45,y,1.502),
+            m.sweep([(.113-abs(y)*.58,y,1.522+abs(y)*.53),(.107-abs(y)*.45,y,1.502),
                      (.105-abs(y)*.39,y*.76,1.474+.003*abs(k))],
-                    [.011,.016,.003],tone(hair,.91+.14*cos(k*2)),6,.85,ref=(0,1,0))
+                    [.005,.013,.002],tone(hair,.95+.12*cos(k*2)),6,.85,ref=(0,1,0))
 
 
 def headdress(m,who,coat,accent,hair):
@@ -293,23 +303,33 @@ def headdress(m,who,coat,accent,hair):
     braid=who in (1,5,8,11)
     bob=who in (2,6,7,10)
     rows=[]
-    for j in range(8):
+    count=20 if q else 12
+    for j in range(8 if q else 5):
         row=[]
-        for k in range(20):
-            a=tau*k/20
+        for k in range(count):
+            a=tau*k/count
             front=max(0,cos(a))
             bottom=1.557+.133*front**.74-.013*bell(sin(a)/.15)
-            theta=(j/7)*(pi*.48)+(1-j/7)*((bottom-1.64)/.14)
+            v=j/(7 if q else 4)
+            theta=v*(pi*.48)+(1-v)*((bottom-1.64)/.14)
             x=-.004+.126*cos(theta)*cos(a)
             y=.096*cos(theta)*sin(a)
             z=1.636+.134*sin(theta)
             row.append(m.point((x,y,z),tone(hair,.97+.122*sin(a*8))))
         rows.append(row)
     m.rows(rows,caps=True)
+    if not q:
+        if braid:
+            m.gem((-.089,.019,1.699),(.066,.094,.091),hair,8,5)
+            m.loft([(1.69,.119,.103),(1.715,.111,.101)],accent,12)
+        else:
+            m.loft([(1.706,.128,.109),(1.736,.159,.128,-.015),
+                    (1.786,.146,.123,-.021),(1.814,.053,.054,-.031)],coat,12)
+            m.loft([(1.705,.129,.113),(1.723,.15,.129)],accent,12)
+        return
     # Hair flows out of the part, down and behind the ears.
     for sign in (-1,1):
         for k in range(3 if q else 2):
-            a=.001*k
             points=[(.111-.009*k,sign*.004,1.684+k*.015),(.09-.017*k,sign*.052,1.697+.012*k),
                     (.057-.01*k,sign*(.077+.002*k),1.678+.012*k),
                     (.014,sign*.086,1.647+.013*k),(-.029,sign*.082,1.608+.023*k),
@@ -356,6 +376,17 @@ def costume(m,who,coat,accent,skin):
     q=m.q
     woman=who in (1,2,5,7,8,11)
     gown=who in (1,3,5,8,11)
+    if not q:
+        # On riders, stop at the opaque sills and use a single shoulder yoke.
+        m.loft([(.849,.149,.224),(1.114,.128,.205),(1.289,.166,.239),
+                (1.388,.133,.221),(1.448,.093,.142)],coat,14)
+        m.loft([(1.392,.146,.194),(1.429,.129,.159),(1.481,.08,.075)],IVORY,14)
+        m.loft([(1.428,.07,.066),(1.55,.058,.058)],skin,10)
+        for side in (-1,1):
+            m.sweep([(.057,.211*side,1.015),(.001,.237*side,1.166),
+                     (0,.198*side,1.363),(-.004,.148*side,1.42)],
+                    [.067,.081,.098,.054],coat,9,ref=(0,1,0))
+        return
     m.loft([(1.359,.079,.087,-.022),(1.421,.07,.067,-.018),(1.471,.054,.055,-.014),
             (1.518,.058,.054,-.009),(1.561,.066,.063,-.009)],skin,14)
     # Form-fitted doublet. Seam stripes taper towards the waist.
@@ -369,6 +400,8 @@ def costume(m,who,coat,accent,skin):
             c=accent if who not in (2,3) else LEATHER
         else:
             c=coat
+        if gown and z<1.01:
+            x,y=x*.79,y*.79
         return (x+.003*fold*cos(a),y+.003*fold*sin(a),z),tone(c,l)
     waist=.13 if woman else .15
     m.loft([(.765,.166,.212,-.01),(.774,.167,.212,-.01),(.811,.167,.212,-.008),
@@ -403,7 +436,13 @@ def costume(m,who,coat,accent,skin):
         m.loft([(.068,.312,.321,.008),(.089,.319,.322,.008),(.111,.317,.32,.007),
                 (.129,.311,.314,.007),(.267,.282,.309),(.503,.214,.261,-.01),
                 (.666,.182,.228,-.011),(.871,.155,.201,-.015),
-                (.961,.141,.173,-.016),(1.043,.112,waist,-.01)],coat,36 if q else 28,drape)
+                (.961,.15,.187,-.016),(1.022,.119,waist+.008,-.01)],coat,42 if q else 28,drape)
+        # Gold piping follows the cut of the two front panels.
+        if q:
+            for sign in (-1,1):
+                points=[(.312,.111*sign,.117),(.282,.104*sign,.267),(.204,.09*sign,.503),
+                        (.171,.079*sign,.666),(.154,.07*sign,.871),(.109,.044*sign,1.014)]
+                m.sweep(points,.0045,GILT,5,ref=(0,1,0))
     if who in (0,3,4,6,7,9,10,12):
         # A short cloak with separate inner lining at the outside edge.
         rings=[]
@@ -433,20 +472,28 @@ def costume(m,who,coat,accent,skin):
         return (x+fluting,y+.0035*cos(a*15),z-.105*u**5*(1-j/4)),tone(IVORY,.962+fluting*9)
     m.loft([(1.411,.143,.174),(1.423,.138,.163),(1.449,.107,.121),
             (1.47,.081,.079),(1.482,.074,.071)],LINEN,24,chemise)
-    for sign in (-1,1):
-        m.sweep([(.073,.125*sign,1.421),(.126,.071*sign,1.352),(.143,.047*sign,1.31),
-                 (.146,.028*sign,1.282)],[.005,.005,.005,.005],GILT,5)
-    m.gem((.15,0,1.28),(.012,.026,.03),GILT,8,4)
-    m.gem((.162,0,1.28),(.007,.017,.021),JADE,7,4)
+    if q:
+        m.sweep([(.147*cos(a),.177*sin(a),1.41-.105*max(0,cos(a))**5)
+                 for a in (tau*j/36 for j in range(37))],.005,accent,5)
+        for sign in (-1,1):
+            chain=[(.075,.145*sign,1.425),(.121,.102*sign,1.37),(.146,.064*sign,1.338),
+                   (.149,.029*sign,1.311),(.155,.008*sign,1.304)]
+            m.sweep(chain,.0043,GILT,6)
+            if who in (1,3,5):
+                for point in chain[:-1]:
+                    m.gem(point,(.0075,.0075,.0075),IVORY,6,4)
+        m.gem((.157,0,1.284),(.013,.026,.03),GILT,10,5)
+        m.gem((.169,0,1.285),(.008,.017,.022),JADE,9,4)
     if q:
         for j in range(4):
             m.gem((.116+.008*j,0,1.116+j*.039),(.006,.008,.009),GILT,6,3)
     if who==2:
         # The smith's apron falls over both knees. Leather thickens at the hem.
         rows=[]
-        for z,w,x in [( .548,.167,.226),(.568,.168,.229),(.896,.167,.164),
-                      (1.06,.149,.131),(1.307,.113,.167),(1.354,.111,.143)]:
-            rows.append([m.point((x-.066*(j/4)**2,j*w/4,z+.023*sin(j*.69)),
+        for z,w,x in [(.548,.167,.173),(.568,.168,.179),(.744,.169,.207),
+                      (.896,.162,.173),(1.06,.14,.138),(1.206,.12,.151),
+                      (1.244,.118,.162),(1.254,.117,.162)]:
+            rows.append([m.point((x-.047*(j/4)**2,j*w/4,z+.006*sin(j*.69)),
                                  tone(LEATHER,1+.06*cos(j*2))) for j in range(-4,5)])
         m.rows(rows,loop=False)
 
@@ -477,12 +524,15 @@ def leg(m,who,sign,coat,accent):
         m.loft([(.171,.061,.061,x,y),(.191,.06,.06,x,y)],SOLE,12)
     # A gently turned, stitched boot with a rounded toe and heel.
     start=len(m.points)
-    m.loft([(.017,.13,.063,x+.046,y),(.038,.147,.07,x+.059,y),
+    m.loft([(.001,.13,.063,x+.046,y),(.038,.147,.07,x+.059,y),
             (.047,.144,.067,x+.059,y)],SOLE,12)
     m.loft([(.043,.145,.068,x+.058,y),(.071,.143,.069,x+.057,y),
             (.099,.126,.067,x+.039,y),(.119,.096,.063,x+.014,y),
             (.158,.054,.061,x,y)],LEATHER,12)
     m.pivot(start,(x,y,z),sign*11)
+    if m.q and not gown:
+        m.loft([(.193,.065,.064,x,y),(.218,.065,.065,x,y)],tone(LEATHER,.71),12)
+        m.gem((x+.063,y,.206),(.008,.022,.013),GILT,6,4)
 
 
 def arm(m,who,sign,coat,accent,skin):
@@ -495,6 +545,9 @@ def arm(m,who,sign,coat,accent,skin):
     if who in (1,3,8,11) and sign>0:
         elbow=(.025,.237,1.118)
         wrist=(.211,.081,1.037)
+    if who==1:
+        # One hand around the fore-edge, the other supporting the lower cover.
+        wrist=(.231,-.151,1.112) if sign<0 else (.208,.112,1.009)
     if who in (2,6,9,10) and sign>0:
         elbow=(.089,.239,1.099)
         wrist=(.284,.21,1.224 if who==6 else 1.104)
@@ -510,10 +563,8 @@ def arm(m,who,sign,coat,accent,skin):
     outer=mix(shoulder,elbow,.56)
     def sleeves(p,a,j):
         stripe=cos(7*a+j*.1)
-        if j in (3,4): c=accent
-        elif stripe>.83 and j in (5,6): c=tint(accent,LINEN,.395)
-        else: c=coat
-        return p,tone(c,.965+.065*stripe)
+        c=accent if j in (3,4) else coat
+        return p,tone(c,.955+.12*stripe)
     path=[elbow,mix(shoulder,elbow,.89),mix(shoulder,elbow,.61),
           outer,mix(shoulder,elbow,.49),mix(shoulder,elbow,.347),shoulder,
           add(shoulder,(0,-.014*sign,.056)),add(shoulder,(0,-.03*sign,.082))]
@@ -524,6 +575,17 @@ def arm(m,who,sign,coat,accent,skin):
     m.sweep(p,[.066,.069,.054,.047,.051,.043],coat,12 if m.q else 9,
             ref=(0,1,0),warp=lambda v,a,j:(v,IVORY if j>=4 else coat))
     m.sweep([p[3],p[4]],[.048,.055],accent,12,ref=(0,1,0))
+    if m.q:
+        # The sleeve puffs have gold slashes opening over pale linen.
+        for k in range(6):
+            a=(k-2.5)*.54*sign
+            along=[]
+            for h,w in ((.51,.08),(.4,.096),(.216,.105),(.02,.105),(-.142,.079)):
+                c=mix(shoulder,elbow,h)
+                along.append(add(c,(w*cos(a),w*sin(a),.004)))
+            m.sweep(along,[.002,.006,.011,.007,.002],tint(accent,IVORY,.25),
+                    5,.8,ref=(1,0,0))
+        m.gem(elbow,(.067,.065,.062),coat,9,5)
     hand=unit(sub(wrist,elbow))
     out=unit(cross((0,sign,0),hand))
     bent=unit(mix(hand,(.64,0,-.76),.39))
@@ -542,6 +604,21 @@ def arm(m,who,sign,coat,accent,skin):
         center=add(tip,(.008,-.024,.052))
         m.gem(center,(.051,.048,.05),'#d9482d' if who==9 else '#f49421',10,6)
         m.sweep([add(center,(0,0,.044)),add(center,(-.014,0,.074))],.004,LEATHER,5)
+    if who==6 and sign>0:
+        # A sealed rolled dispatch rests in the courier's left hand.
+        centre=add(tip,(.012,-.017,.013))
+        m.sweep([add(centre,(-.036,0,-.127)),add(centre,(.046,0,.129))],.025,IVORY,11,ref=(0,1,0))
+        m.sweep([add(centre,(.016,0,.04)),add(centre,(.023,0,.063))],.028,'#9f3425',11,ref=(0,1,0))
+        m.gem(add(centre,(.041,0,.041)),(.009,.019,.02),'#962d20',8,4)
+    if who==5 and sign<0:
+        # Brass spyglass with a blue objective.
+        c=add(tip,(.014,-.008,.024))
+        m.sweep([add(c,(0,.119,-.073)),c,add(c,(0,-.169,.085))],
+                [.023,.031,.038],LEATHER,10,ref=(1,0,0))
+        for u in (-.16,-.018,.112):
+            m.sweep([add(c,(0,u,-u*.51)),add(c,(0,u-.019,(-u+.019)*.51))],
+                    .044,GILT,10,ref=(1,0,0))
+        m.gem(add(c,(0,-.18,.095)),(.034,.014,.032),'#3b7895',9,5)
     if who==2 and sign<0:
         x,y,z=tip
         m.sweep([(x,y,z-.316),(x,y,z+.099)],.018,LEATHER,9)
@@ -556,10 +633,15 @@ def ledger(m):
         x,y,z=p
         x=.201+.032*(1 if x>=0 else -1)*abs(x)**.31
         y=.117*(1 if y>=0 else -1)*abs(y)**.33
-        return (x,y,z),LEATHER if j in (0,1,4,5) else LINEN
+        return (x,y,z),LEATHER if j in (0,1,4,5) or x>.21 else LINEN
     m.loft([(.998,1,1),(1.018,1,1),(1.021,.86,.91),(1.289,.86,.91),
             (1.293,1,1),(1.302,1,1)],LEATHER,16,cover)
     m.sweep([(.201,-.107,1.002),(.201,-.107,1.301)],.032,LEATHER,10,ref=(0,1,0))
+    # Tooled gilt frames and a central lozenge in the calfskin.
+    for sign in (-1,1):
+        m.sweep([(.235,.097*sign,1.028),(.235,.097*sign,1.277)],.004,GILT,6,ref=(0,1,0))
+    for h in (1.028,1.277):
+        m.sweep([(.235,-.096,h),(.235,.096,h)],.004,GILT,6)
     m.gem((.236,.013,1.173),(.008,.035,.043),GILT,9,4)
     m.gem((.243,.013,1.173),(.004,.024,.029),JADE,9,4)
     for h in (1.036,1.224,1.261):
@@ -588,7 +670,7 @@ def figure(scene,name,who,colors,quality,player=None,rider=False):
     body.pivot(head,(0,0,1.5),angle,tilt,(1,.964+.015*(who%4),1))
     for sign,a,b in ((1,'L','A'),(-1,'R','B')):
         for limb in (a,b):
-            if rider and limb==a:
+            if rider:
                 continue
             part=body if player is None else Sculpture(quality)
             if limb==a: leg(part,who,sign,coat,accent)

@@ -52,6 +52,12 @@ def make_material():
         ue.MaterialExpressionVectorParameter, -1040, -440,
         parameter_name="Color", default_value=ue.LinearColor(0.36, 0.44, 0.54, 1.0),
     )
+    # UE supplies white for meshes without a colour stream. Sculpted
+    # architecture, cloth and people carry paint on the vertices.
+    vertex = node(ue.MaterialExpressionVertexColor, -1480, -240)
+    paint = node(ue.MaterialExpressionMultiply, -860, -440)
+    link(color, paint, "A")
+    link(vertex, paint, "B")
     # A little mottling crosses mesh boundaries. The runtime turns it off on
     # moving parts to keep the grain from sliding over the wardens or cars.
     variation = node(
@@ -68,7 +74,7 @@ def make_material():
     link(variation, tone, "B")
     link(grain, tone, "Alpha")
     albedo = node(ue.MaterialExpressionMultiply, -340, -390)
-    link(surface_color(color, node, link), albedo, "A")
+    link(surface_color(paint, node, link), albedo, "A")
     link(tone, albedo, "B")
     output(albedo, ue.MaterialProperty.MP_BASE_COLOR)
     roughness = node(
@@ -76,12 +82,17 @@ def make_material():
         parameter_name="Roughness", default_value=0.76,
     )
     output(roughness, ue.MaterialProperty.MP_ROUGHNESS)
+    metal = node(
+        ue.MaterialExpressionScalarParameter, -350, 60,
+        parameter_name="Metal", default_value=0.0,
+    )
+    output(metal, ue.MaterialProperty.MP_METALLIC)
     strength = node(
         ue.MaterialExpressionScalarParameter, -670, 260,
         parameter_name="Glow", default_value=0.0,
     )
     emission = node(ue.MaterialExpressionMultiply, -340, 280)
-    link(color, emission, "A")
+    link(paint, emission, "A")
     link(strength, emission, "B")
     output(emission, ue.MaterialProperty.MP_EMISSIVE_COLOR)
     edit.recompile_material(material)

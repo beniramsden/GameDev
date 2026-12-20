@@ -1,5 +1,6 @@
 #include "FrostWorld.h"
 #include "FrostRules.h"
+#include "FrostMeshLibrary.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/BoxComponent.h"
@@ -23,11 +24,26 @@
 
 namespace FrostScenery
 {
-enum EShape : uint8 { Box, Cylinder, Cone, Sphere, Light };
+enum class EFinish : uint8 { Standard, CarvedStone, Fabric, Roof, Human, Metal, Wood, Brick, Stucco, Paving };
+
+static EFinish FinishFor(const FString& Kind)
+{
+    if (Kind.StartsWith(TEXT("m:human"))) return EFinish::Human;
+    if (Kind.StartsWith(TEXT("m:cloth"))) return EFinish::Fabric;
+    if (Kind.StartsWith(TEXT("m:stone"))) return EFinish::CarvedStone;
+    if (Kind.StartsWith(TEXT("m:roof"))) return EFinish::Roof;
+    if (Kind.StartsWith(TEXT("m:metal"))) return EFinish::Metal;
+    if (Kind.StartsWith(TEXT("m:timber"))) return EFinish::Wood;
+    if (Kind.StartsWith(TEXT("m:brick"))) return EFinish::Brick;
+    if (Kind.StartsWith(TEXT("m:stucco")) || Kind.StartsWith(TEXT("m:plaster"))) return EFinish::Stucco;
+    if (Kind.StartsWith(TEXT("m:paving"))) return EFinish::Paving;
+    return EFinish::Standard;
+}
 
 struct FPart
 {
-    EShape Shape;
+    int32 Shape;
+    EFinish Finish;
     FVector Center;
     FVector Size;
     FQuat Rotation;
@@ -59,12 +75,30 @@ static TArray<FPart> ReadParts()
         {
             UE_LOG(LogTemp, Fatal, TEXT("Bad Frostwake scene record %d"), Parts.Num());
         }
-        FPart& P = Parts.AddDefaulted_GetRef();
         const FString Kind = V[0]->AsString();
-        P.Shape = Kind == TEXT("cyl") ? Cylinder : Kind == TEXT("cone") ? Cone
-            : Kind == TEXT("ball") ? Sphere : Kind == TEXT("light") ? Light : Box;
+        const int32 Shape = FindShape(Kind);
+        if (Shape == INDEX_NONE)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Unknown Vespera geometry %s"), *Kind);
+            continue;
+        }
+        FPart& P = Parts.AddDefaulted_GetRef();
+        P.Shape = Shape;
+        P.Finish = P.Shape >= FirstCustom ? FinishFor(Kind) : EFinish::Standard;
         P.Center = FVector(V[2]->AsNumber(), V[1]->AsNumber(), V[3]->AsNumber()) * 100.;
-        P.Size = FVector(V[5]->AsNumber(), V[4]->AsNumber(), V[6]->AsNumber()) * 100.;
+        // A custom mesh has an authored local origin and dimensionless
+        // instance scales. Primitive sizes are full extents in metres.
+        P.Size = FVector(V[5]->AsNumber(), V[4]->AsNumber(), V[6]->AsNumber());
+        if (P.Shape < FirstCustom)
+        {
+            P.Size *= 100.;
+            const double Long = P.Size.GetMax(), Short = P.Size.GetMin();
+            if (Long <= 500. && Short >= 4. && Long <= Short * 12.)
+            {
+                if (P.Shape == Box) P.Shape = DressedBlock;
+                if (P.Shape == Cylinder) P.Shape = TurnedCylinder;
+            }
+        }
         P.Color = FColor::FromHex(V[7]->AsString());
         P.Rotation = FQuat(FVector::UpVector, -FMath::DegreesToRadians(V[8]->AsNumber()))
             * FQuat(FVector::ForwardVector, -FMath::DegreesToRadians(V[9]->AsNumber()))
@@ -97,6 +131,7 @@ static T* Attach(AActor* Host, USceneComponent* Parent, bool bStatic = false)
 struct FPalette
 {
     UStaticMesh* Meshes[4];
+    TMap<int32, UStaticMesh*> Generated;
     UMaterialInterface* Material;
     bool bCustom;
     TMap<uint64, UMaterialInstanceDynamic*> Colors;
@@ -124,31 +159,52 @@ struct FPalette
         }
     }
 
-    static uint64 Swatch(FColor Color, float Glow, bool bStatic)
+    UStaticMesh* Resolve(int32 Shape)
+    {
+        if (Shape >= Box && Shape < Light) return Meshes[Shape];
+        if (auto* Found = Generated.Find(Shape)) return *Found;
+        UStaticMesh* Result = BuildShape(Shape,Material);
+        Generated.Add(Shape,Result);
+        return Result;
+    }
+
+    static uint64 Swatch(FColor Color, float Glow, bool bStatic, EFinish Finish = EFinish::Standard)
     {
         return uint64(Color.R) << 16 | uint64(Color.G) << 8 | uint64(Color.B)
             | uint64(FMath::Clamp(FMath::RoundToInt(Glow * 32.f), 0, 255)) << 24
-            | uint64(bStatic) << 32;
+            | uint64(bStatic) << 32 | uint64(Finish) << 33;
     }
 
     // Match the shared architectural palette. Small props and moving parts
     // keep their solid colours so a moving mechanism never slides under a map.
-    static void AddTexture(UMaterialInstanceDynamic* MID, uint32 RGB)
+    static void AddTexture(UMaterialInstanceDynamic* MID, uint32 RGB, EFinish Finish)
     {
         const TCHAR* Tile = nullptr;
         float Scale = 0.f;
         float Gain = 0.f;
+        switch (Finish)
+        {
+            case EFinish::CarvedStone: RGB = 0xdab577; break;
+            case EFinish::Roof: RGB = 0xba5535; break;
+            case EFinish::Wood: RGB = 0x845342; break;
+            case EFinish::Stucco: RGB = 0xdab577; break;
+            case EFinish::Brick: RGB = 0xa68c74; break;
+            case EFinish::Paving: RGB = 0xbeaa92; break;
+            case EFinish::Standard: break;
+            default: return;
+        }
         switch (RGB)
         {
             case 0x564842: case 0xa68c74: case 0xc1a887: case 0xe8d5b1:
+            case 0x38415a: case 0x5c6980: case 0x8492a7:
                 Tile = TEXT("brick"); Scale = 340.f; Gain = 4.8f; break;
             case 0xba5535: case 0x99402b:
                 Tile = TEXT("roof"); Scale = 290.f; Gain = 9.f; break;
             case 0xdab577: case 0xbb6947: case 0xdc996f: case 0xead9b7: case 0xc36857: case 0x90a18b:
                 Tile = TEXT("stucco"); Scale = 250.f; Gain = 1.5f; break;
             case 0xbeaa92: case 0xa08d7a:
-                Tile = TEXT("paving"); Scale = 410.f; Gain = 4.1f; break;
-            case 0x254536: case 0x80904c:
+                Tile = TEXT("paving"); Scale = 295.f; Gain = 9.5f; break;
+            case 0x254536: case 0x80904c: case 0x507542: case 0x98a15b:
                 Tile = TEXT("grass"); Scale = 310.f; Gain = 8.f; break;
             case 0x553935: case 0x845342: case 0xbc885c:
                 Tile = TEXT("timber"); Scale = 170.f; Gain = 6.4f; break;
@@ -182,13 +238,17 @@ struct FPalette
         MID->SetVectorParameterValue(TEXT("Color"), Color);
         if (bCustom)
         {
-            if (bStatic && Glow == 0.f)
-            {
-                AddTexture(MID, uint32(Key & 0xffffff));
-            }
+            const EFinish Finish = static_cast<EFinish>((Key >> 33) & 127);
+            const bool bFabric = Finish == EFinish::Human || Finish == EFinish::Fabric;
+            const bool bDetailed = bStatic && !bFabric && Glow == 0.f;
+            const uint32 Hue = uint32(Key & 0xffffff);
+            const bool bMetal = Finish == EFinish::Metal ||
+                (!bFabric && (Hue == 0xaa622c || Hue == 0xffbb48 || Hue == 0xdfad62 || Hue == 0x95633c));
+            if (bDetailed) AddTexture(MID, Hue, Finish);
             MID->SetScalarParameterValue(TEXT("Glow"), Glow * 2.2f);
-            MID->SetScalarParameterValue(TEXT("Grain"), bStatic && Glow == 0.f ? 1.f : 0.f);
-            MID->SetScalarParameterValue(TEXT("Roughness"), bStatic ? 0.79f : 0.49f);
+            MID->SetScalarParameterValue(TEXT("Grain"), bDetailed ? 1.f : 0.f);
+            MID->SetScalarParameterValue(TEXT("Metal"), bMetal ? 0.52f : 0.f);
+            MID->SetScalarParameterValue(TEXT("Roughness"), bMetal ? .32f : bFabric ? .81f : bStatic ? .75f : .52f);
         }
         Colors.Add(Key, MID);
         return MID;
@@ -214,15 +274,27 @@ static void AddGeometry(AActor* Host, USceneComponent* Parent, FPalette& Palette
     TMap<uint64, TArray<FTransform>> Batches;
     for (const FPart* Part : Group)
     {
-        const uint64 Key = FPalette::Swatch(Part->Color, Part->Glow, bStatic) | uint64(Part->Shape) << 40;
-        const auto Bounds = Palette.Meshes[Part->Shape]->GetBounds();
-        const FVector Scale = Part->Size / (Bounds.BoxExtent * 2.);
-        const FVector Offset = Part->Center - Pivot - Part->Rotation.RotateVector(Scale * Bounds.Origin);
+        const uint64 Key = FPalette::Swatch(Part->Color, Part->Glow, bStatic, Part->Finish)
+            | uint64(Part->Shape) << 40;
+        FVector Scale = Part->Size;
+        FVector Offset = Part->Center - Pivot;
+        if (Part->Shape < Light)
+        {
+            const auto Bounds = Palette.Meshes[Part->Shape]->GetBounds();
+            Scale = Scale / (Bounds.BoxExtent * 2.);
+            Offset -= Part->Rotation.RotateVector(Scale * Bounds.Origin);
+        }
+        else if (Part->Shape < FirstCustom)
+        {
+            // Bevelled replacement shapes are centered, exactly 100 cm wide.
+            Scale *= 0.01;
+        }
         Batches.FindOrAdd(Key).Emplace(Part->Rotation, Offset, Scale);
     }
     for (const auto& Batch : Batches)
     {
-        UStaticMesh* Mesh = Palette.Meshes[Batch.Key >> 40];
+        UStaticMesh* Mesh = Palette.Resolve(int32(Batch.Key >> 40));
+        if (!Mesh) continue;
         auto* Surface = Palette.Surface(Host, Batch.Key & ((uint64(1) << 40) - 1));
         auto* Component = MeshBatch(Host, Parent, Mesh, Surface, bStatic, bAvatar);
         Component->AddInstances(Batch.Value, false, false, false);
@@ -377,6 +449,7 @@ void AFrostWorld::AddSky()
     Sun->SetAtmosphereSunLight(true);
     Sun->SetIntensity(6.4f);
     Sun->SetLightColor(FLinearColor(1.f, 0.64f, 0.34f), true);
+    Sun->SetLightSourceAngle(1.5f);
     Sun->SetDynamicShadowDistanceMovableLight(11500.f);
     Sun->SetDynamicShadowCascades(4);
     Sun->RegisterComponent();
@@ -396,6 +469,10 @@ void AFrostWorld::AddSky()
     Haze->SetFogInscatteringColor(FLinearColor(0.64f, 0.49f, 0.39f));
     Haze->SetFogMaxOpacity(0.88f);
     Haze->SetStartDistance(1600.f);
+    Haze->SetVolumetricFog(true);
+    Haze->SetVolumetricFogAlbedo(FColor(251,231,216));
+    Haze->SetVolumetricFogDistance(11000.f);
+    Haze->SetVolumetricFogScatteringDistribution(0.25f);
     Haze->RegisterComponent();
 
     auto* Ambient = Attach<USkyLightComponent>(this, Origin);

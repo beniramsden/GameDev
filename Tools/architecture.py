@@ -131,7 +131,7 @@ def _capital(f):
 
 def column(t,h,w,hard):
     # The collision core is concealed inside the profiled stone base.
-    t.b(0,0,.163*w,1.27*w,1.27*w,.326*w,'c1a887',hard=hard)
+    t.b(0,0,.196*w,1.27*w,1.27*w,.392*w,'c1a887',hard=hard)
     cornice(t,.279*w,1.36*w,1.36*w,.235*w)
     place(t,'stone_torus',lambda f:f.lathe([
         (.66,0,SHADE),(.683,.081),(.694,.18),(.68,.315),(.634,.39),
@@ -160,7 +160,9 @@ def _arch(f,thin,filled):
                  (1-.556*k,.442,RIM),(1+.488*k,.442,WHITE),
                  (1+.56*k,.503,RIM),(1+.674*k,.554,WHITE),
                  (1+.901*k,.554,WHITE),(1+k,.495,RIM),(1+k,.383,SHADE)]
-        f.loft([ring(r,side*y,c) for r,y,c in profile],False,side>0)
+        for lower,upper in ((0,3),(3,6),(6,9),(9,11)):
+            part=profile[lower:upper+1]
+            f.loft([ring(r,side*y,c) for r,y,c in part],False,side>0)
         if filled:
             outer=ring(1-k,.366*side,RIM)
             top=f.loop([(x*(1-k),side*.366,1.141) for x,z in curve],WHITE)
@@ -380,8 +382,9 @@ def _leafy(f,seed=1,flowers=False,count=50):
     """Broadleaf spray. Overlapping leaf fans break up the shrub silhouette."""
     rng=Random(seed)
     for k in range(3):
-        f.lathe([(.11,-.163),(.286,-.099),(.339,.041),(.22,.187),(.041,.265)],
-                6,False,(.178*cos(k*TAU/3),.178*sin(k*TAU/3),-.03))
+        f.lathe([(.11,-.163,'#183e20'),(.238,-.099,'#355529'),(.27,.041,'#507538'),
+                 (.199,.164,'#628344'),(.042,.229,'#7b9a4a')],6,False,
+                 (.15*cos(k*TAU/3),.15*sin(k*TAU/3),-.03))
     for i in range(count):
         a=rng.random()*TAU
         h=rng.uniform(-.63,.86)
@@ -391,8 +394,9 @@ def _leafy(f,seed=1,flowers=False,count=50):
         u,v=.079*sin(a),-.079*cos(a)
         tip=(x+.146*cos(a)*dr,y+.146*sin(a)*dr,z+.13*h)
         col=rng.choice(('#839657','#71833d','#536e35','#809943','#9dae65'))
-        if flowers and i%6==0:
-            col=rng.choice(('#f05f4e','#fecb87','#f6a9ac','#e14e62'))
+        if flowers and i%4==0:
+            col=rng.choice(('#e85461','#febb5c','#ea6685','#dc324d'))
+            tip=(tip[0],tip[1],tip[2]+.112)
         mid=(x,y,z+.054)
         pts=[(x-.114*cos(a),y-.114*sin(a),z),(x+u,y+v,z),tip,(x-u,y-v,z)]
         ids=f.loop(pts+[mid],col)
@@ -427,7 +431,7 @@ def _olive(f):
                 if q<0:
                     col=rng.choice(('#517438','#53733a','#344c28'))
                 if k==0:
-                    f.lathe([(.061,-.11),(.105,0),(.055,.091)],5,True,(x,y,z))
+                    f.lathe([(.061,-.11,'#d88e1c'),(.105,0,'#e7a211'),(.055,.091,'#fbcf3a')],5,False,(x,y,z))
                 va=.137*sin(angle)
                 vb=-.137*cos(angle)
                 center=((x+.092*cos(angle)),(y+.092*sin(angle)),z+.08)
@@ -463,14 +467,14 @@ def _cypress(f):
         a=j*2.398
         h=rng.uniform(.051,.94)
         radius=.005+.088*(sin(pi*h**.66)**.54)
-        r=radius*rng.uniform(.81,1.18)
+        r=radius*rng.uniform(.851,1.023)
         x=r*cos(a)+.016*h**2
         y=r*sin(a)
         z=.147+h*.86
         col=rng.choice(('#385c2a','#25452c','#487036','#345a2b','#2c5333'))
-        dx,dy=-sin(a)*.026,cos(a)*.026
-        pts=[(x+dx,y+dy,z-.039),(x-dx,y-dy,z-.04),(x*.932,y*.932,z+.05),
-             (x*1.131,y*1.132,z)]
+        dx,dy=-sin(a)*.018,cos(a)*.018
+        pts=[(x+dx,y+dy,z-.039),(x-dx,y-dy,z-.04),(x*.798,y*.798,z+.038),
+             (x*1.091,y*1.092,z)]
         ids=f.loop(pts,col)
         f.i.extend([(ids[1],ids[0],ids[3]),(ids[3],ids[0],ids[2]),(ids[1],ids[3],ids[2])])
 
