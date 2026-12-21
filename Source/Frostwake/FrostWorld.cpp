@@ -25,12 +25,14 @@
 
 namespace FrostScenery
 {
-enum class EFinish : uint8 { Standard, CarvedStone, Fabric, Roof, Human, Metal, Wood, Brick, Stucco, Paving };
+enum class EFinish : uint8 { Standard, CarvedStone, Fabric, Roof, Human, Metal, Wood, Brick, Stucco, Paving, Leaf, Petal };
 
 static EFinish FinishFor(const FString& Kind)
 {
     if (Kind.StartsWith(TEXT("m:human"))) return EFinish::Human;
     if (Kind.StartsWith(TEXT("m:cloth"))) return EFinish::Fabric;
+    if (Kind.StartsWith(TEXT("m:leaf"))) return EFinish::Leaf;
+    if (Kind.StartsWith(TEXT("m:petal"))) return EFinish::Petal;
     if (Kind.StartsWith(TEXT("m:stone"))) return EFinish::CarvedStone;
     if (Kind.StartsWith(TEXT("m:roof"))) return EFinish::Roof;
     if (Kind.StartsWith(TEXT("m:metal"))) return EFinish::Metal;
@@ -191,6 +193,7 @@ struct FPalette
             case EFinish::Stucco: RGB = 0xdab577; break;
             case EFinish::Brick: RGB = 0xa68c74; break;
             case EFinish::Paving: RGB = 0xbeaa92; break;
+            case EFinish::Leaf: RGB = 0x80904c; break;
             case EFinish::Standard: break;
             default: return;
         }
@@ -211,6 +214,8 @@ struct FPalette
                 Tile = TEXT("timber"); Scale = 170.f; Gain = 6.4f; break;
             default: return;
         }
+        if (Finish == EFinish::Leaf) { Scale = 135.f; Gain = 5.2f; }
+        if (Finish == EFinish::CarvedStone) { Scale = 160.f; Gain = 1.4f; }
         const FString Path = FString::Printf(TEXT("/Game/Frostwake/Art/%s.%s"), Tile, Tile);
         if (UTexture2D* Map = LoadObject<UTexture2D>(nullptr, *Path))
         {
@@ -240,16 +245,18 @@ struct FPalette
         if (bCustom)
         {
             const EFinish Finish = static_cast<EFinish>((Key >> 33) & 127);
-            const bool bFabric = Finish == EFinish::Human || Finish == EFinish::Fabric;
-            const bool bDetailed = bStatic && !bFabric && Glow == 0.f;
+            const bool bFabric = Finish == EFinish::Human || Finish == EFinish::Fabric || Finish == EFinish::Petal;
             const uint32 Hue = uint32(Key & 0xffffff);
+            const bool bWater = Hue == 0x4fadaa;
+            const bool bDetailed = bStatic && !bFabric && !bWater && Glow == 0.f;
             const bool bMetal = Finish == EFinish::Metal ||
                 (!bFabric && (Hue == 0xaa622c || Hue == 0xffbb48 || Hue == 0xdfad62 || Hue == 0x95633c));
             if (bDetailed) AddTexture(MID, Hue, Finish);
+            MID->SetScalarParameterValue(TEXT("Ripple"), bWater ? 1.f : 0.f);
             MID->SetScalarParameterValue(TEXT("Glow"), Glow * 2.2f);
             MID->SetScalarParameterValue(TEXT("Grain"), bDetailed ? 1.f : 0.f);
             MID->SetScalarParameterValue(TEXT("Metal"), bMetal ? 0.52f : 0.f);
-            MID->SetScalarParameterValue(TEXT("Roughness"), bMetal ? .32f : bFabric ? .81f : bStatic ? .75f : .52f);
+            MID->SetScalarParameterValue(TEXT("Roughness"), bWater ? .13f : bMetal ? .32f : bFabric ? .81f : bStatic ? .75f : .52f);
         }
         Colors.Add(Key, MID);
         return MID;

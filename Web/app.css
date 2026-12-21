@@ -105,3 +105,17 @@ select{appearance:none;padding-right:1.35rem;background:linear-gradient(45deg,tr
 #copyInvite[hidden]{display:none}
 #persons .person{font-size:.92rem;text-shadow:0 1px 3px #000}
 @media(max-width:620px){#keys{max-width:94%;white-space:normal;text-align:center}#keys #invite{display:none}}
+#home:not([hidden])~#languages{margin-top:0;padding-top:0;border:none}
+#story{line-height:1.3;margin:0 0 14px;color:#f6e6c8;font-size:clamp(16px,1.25vw,20px)}
+#summary{color:var(--teal)}
+#folio{width:min(95vw,151vh,1320px)}
+#ledger{justify-content:flex-start}
+#places{margin:8px 0}
+#prompt{max-width:min(94%,860px);font-size:clamp(16px,2.5vh,22px)}
+#report{top:max(94px,14%);max-width:min(90%,660px)}
+#keys,#course,#hint{filter:drop-shadow(0 1px 2px #051015)}
+#topLeft {max-width:34%}
+.tag{background:#071b23a1;border-radius:2px;padding:3px 8px;line-height:1.05}
+.tag:after{position:absolute;left:50%;transform:translateX(-50%) rotate(45deg);margin-top:4px}
+:lang(de) .subtitle{letter-spacing:.27em}
+@media(max-height:740px){#preamble{margin:14px auto}#front button{padding-block:9px}.connection{margin-top:6px;padding-top:5px}.brand svg{height:42px}#folio{padding:20px}.heading{margin-bottom:9px}#entry{min-height:60px}#places button{padding:5px}#story{margin-bottom:10px}}

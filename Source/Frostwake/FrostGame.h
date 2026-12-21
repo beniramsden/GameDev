@@ -102,6 +102,11 @@ public:
     virtual void DrawHUD() override;
 private:
     FString Address;
+    bool bGerman = false;
+    bool bReadLanguage = false;
+    mutable TMap<FString,FString> Translations;
+    FString Localize(const FString& Source) const;
+    void LabelRaw(const FString& Text, float X, float Y, float Scale, FLinearColor Color, bool Center = false, float MaxWidth = 0.f);
     bool bJoining = false;
     bool bCheckedSave = false;
     int32 SavedCount = 0;

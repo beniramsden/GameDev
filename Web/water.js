@@ -138,16 +138,18 @@ const waterPixel=`
 function cascade(row,positions,seeds) {
   const [,x,y,z,w,,h,,angle]=row;
   const a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
-  const dy=h*.987, rate=.37, radius=w*.493;
+  // Begin inside the raised water disk and clear its wider stone rim before
+  // gravity pulls the stream down. Both tiers drain into the basin below.
+  const dy=h*.987, rate=.41, drag=.155, radius=w*.493;
   const path=t=>{
-    const d=(t-.535)*rate*dy;
-    return new T.Vector3(x+c*d,y+s*d,z+dy*(.5-t*t));
+    const d=t*(rate-drag*t)*dy-w*1.65;
+    return new T.Vector3(x+c*d,y+s*d,z+dy*(.5-t*t)+.021*(1-t));
   };
   const rings=17,slices=8;
   const verts=[],indices=[];
   for(let k=0;k<=rings;k++){
     const t=k/rings,pt=path(t);
-    const lean=Math.atan2(2*t,rate);
+    const lean=Math.atan2(2*t,rate-2*drag*t);
     const r=radius*(.56+.78*Math.exp(-t*3.2));
     for(let j=0;j<slices;j++){
       const phi=Math.PI*2*j/slices;

@@ -5,6 +5,13 @@
 #include "Engine/Font.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/Crc.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 #include "FrostWorld.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
@@ -101,15 +108,7 @@ namespace
     };
     FString GateHint(int32 Bit)
     {
-        switch (Bit)
-        {
-            case 1: return TEXT("Repair the Foundry and the Belfry.");
-            case 2: return TEXT("Restore Signal Court and the Millpond.");
-            case 4: return TEXT("Restore Signal Court and Twin Slip.");
-            case 8: return TEXT("Finish the Commons and both Canal Wards.");
-            case 16: return TEXT("Gather the last four records in the High Ward.");
-            default: return FString();
-        }
+        return FString(UTF8_TO_TCHAR(Frost::Campaign::closed(Bit)));
     }
     FString ChapterTitle(int32 Chapter)
     {
@@ -434,14 +433,95 @@ void AFrostWarden::Tick(float DeltaSeconds)
     LastBits=S[0];
 }
 
+namespace
+{
+    // The server always sends canonical text. Translate only on the local HUD,
+    // before wrapping. Replacement text never enters the matcher a second time.
+    struct FGermanHudText
+    {
+        TMap<FString,FString> Lexicon;
+        TMap<TCHAR,TArray<FString>> ByInitial;
+
+        FGermanHudText()
+        {
+            const TCHAR* Files[] = { TEXT("de-games.json"), TEXT("de-rules.json"),
+                TEXT("de-story.json"), TEXT("de-ui.json"), TEXT("de-native.json") };
+            for (const TCHAR* File : Files)
+            {
+                const FString Path=FPaths::Combine(FPaths::ProjectContentDir(),TEXT("Data"),File);
+                FString Json;
+                TSharedPtr<FJsonObject> Object;
+                if (!FFileHelper::LoadFileToString(Json,*Path) ||
+                    !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),Object) ||
+                    !Object.IsValid()) continue;
+                for (const auto& Entry : Object->Values)
+                {
+                    FString Translation;
+                    if (!Entry.Key.IsEmpty() && Entry.Value.IsValid() && Entry.Value->TryGetString(Translation))
+                        Lexicon.Add(Entry.Key,Translation);
+                }
+            }
+            for (const auto& Entry : Lexicon)
+                ByInitial.FindOrAdd(Entry.Key[0]).Add(Entry.Key);
+            for (auto& Group : ByInitial)
+                Group.Value.Sort([](const FString& A,const FString& B) { return A.Len()>B.Len(); });
+        }
+
+        FString Translate(const FString& Source) const
+        {
+            if (const FString* Exact=Lexicon.Find(Source)) return *Exact;
+            FString Out;
+            Out.Reserve(Source.Len());
+            for (int32 Pos=0;Pos<Source.Len();)
+            {
+                const int32 Begin=Pos;
+                if (const TArray<FString>* Keys=ByInitial.Find(Source[Pos]))
+                {
+                    for (const FString& Key : *Keys)
+                    {
+                        const int32 End=Pos+Key.Len();
+                        if (End>Source.Len() || FCString::Strncmp(*Source+Pos,*Key,Key.Len())!=0) continue;
+                        if (Pos>0 && FChar::IsAlpha(Source[Pos-1]) && FChar::IsAlpha(Source[Pos])) continue;
+                        if (End<Source.Len() && FChar::IsAlpha(Source[End-1]) && FChar::IsAlpha(Source[End])) continue;
+                        Out+=Lexicon.FindChecked(Key);
+                        Pos=End;
+                        break;
+                    }
+                }
+                if (Pos==Begin) Out.AppendChar(Source[Pos++]);
+            }
+            return Out;
+        }
+    };
+}
+
+FString AFrostHUD::Localize(const FString& Source) const
+{
+    if (!bGerman || Source.IsEmpty()) return Source;
+    static const FGermanHudText German;
+    if (const FString* Cached=Translations.Find(Source)) return *Cached;
+    if (Translations.Num()>=1024) Translations.Reset();
+    return Translations.Add(Source,German.Translate(Source));
+}
+
 void AFrostHUD::Label(const FString& Text, float X, float Y, float Scale, FLinearColor Color, bool Center)
 {
+    LabelRaw(Localize(Text),X,Y,Scale,Color,Center);
+}
+
+void AFrostHUD::LabelRaw(const FString& Text,float X,float Y,float Scale,FLinearColor Color,bool Center,float MaxWidth)
+{
     UFont* Font=GEngine->GetMediumFont();
-    if (Center)
+    if (Center || MaxWidth>0.f)
     {
         float Width=0,Height=0;
         GetTextSize(Text,Width,Height,Font,Scale);
-        X-=Width*.5f;
+        if (MaxWidth>0.f && Width>MaxWidth)
+        {
+            Scale*=MaxWidth/Width;
+            Width=MaxWidth;
+        }
+        if (Center) X-=Width*.5f;
     }
     DrawText(Text,FLinearColor(0,0,0,.75f),X+1,Y+1,Font,Scale);
     DrawText(Text,Color,X,Y,Font,Scale);
@@ -450,7 +530,7 @@ void AFrostHUD::Label(const FString& Text, float X, float Y, float Scale, FLinea
 void AFrostHUD::Paragraph(const FString& Text,float X,float Y,float Width,float Scale,FLinearColor Color)
 {
     TArray<FString> Words;
-    Text.ParseIntoArrayWS(Words);
+    Localize(Text).ParseIntoArrayWS(Words);
     FString Line;
     for (const FString& Word : Words)
     {
@@ -459,13 +539,13 @@ void AFrostHUD::Paragraph(const FString& Text,float X,float Y,float Width,float 
         GetTextSize(Next,Measured,TextHeight,GEngine->GetMediumFont(),Scale);
         if (Measured>Width && !Line.IsEmpty())
         {
-            Label(Line,X,Y,Scale,Color);
+            LabelRaw(Line,X,Y,Scale,Color,false,Width);
             Line=Word;
             Y+=24.f*Scale;
         }
         else Line=Next;
     }
-    if (!Line.IsEmpty()) Label(Line,X,Y,Scale,Color);
+    if (!Line.IsEmpty()) LabelRaw(Line,X,Y,Scale,Color,false,Width);
 }
 
 void AFrostHUD::Diamond(float X,float Y,float Size,FLinearColor Color)
@@ -481,14 +561,14 @@ void AFrostHUD::Panel(const FString& Title,const FString& Text,float ScreenWidth
 {
     const float S=FMath::Clamp(FMath::Min(Canvas->SizeY/840.f,ScreenWidth/1340.f),.55f,2.6f);
     TArray<FString> Lines;
-    Text.ParseIntoArrayLines(Lines,false);
+    Localize(Text).ParseIntoArrayLines(Lines,false);
     const float Height=(67.f+Lines.Num()*24.f)*S;
     const float X=ScreenWidth*.5f, Y=Bottom-Height;
     DrawRect(Ink,X-346*S,Y,692*S,Height);
     DrawRect(Amber,X-346*S,Y,692*S,2*S);
-    Label(Title,X,Y+12*S,1.43f*S,Amber,true);
+    LabelRaw(Localize(Title),X,Y+12*S,1.43f*S,Amber,true,655*S);
     for (int32 k=0;k<Lines.Num();k++)
-        Label(Lines[k],X,Y+(45+24*k)*S,1.1f*S,Paper,true);
+        LabelRaw(Lines[k],X,Y+(45+24*k)*S,1.1f*S,Paper,true,655*S);
 }
 
 void AFrostHUD::Lobby(APlayerController* PC,float W,float H)
@@ -648,7 +728,7 @@ void AFrostHUD::Chart(const AFrostWarden* Me,const AFrostState* GS,float W,float
 
     const float Side=Left+976*S;
     Label(TEXT("W A T C H   R E G I S T E R"),Side,Top+54*S,1.10f*S,Amber);
-    Label(ChapterTitle(Chapter),Side,Top+102*S,1.74f*S,Paper);
+    LabelRaw(Localize(ChapterTitle(Chapter)),Side,Top+102*S,1.74f*S,Paper,false,406*S);
     Paragraph(UTF8_TO_TCHAR(Frost::Campaign::story(Chapter)),Side,Top+159*S,400*S,1.05f*S,Paper);
     DrawLine(Side,Top+363*S,Side+400*S,Top+363*S,Engraved,2*S);
     const auto& Focus=Frost::Campaign::Sites[Selection];
@@ -673,7 +753,22 @@ void AFrostHUD::DrawHUD()
     APlayerController* PC=GetOwningPlayerController();
     if (!Canvas || !PC) return;
     const float W=float(Canvas->SizeX),H=float(Canvas->SizeY),S=FMath::Min(W/1280,H/720);
-    if (GetNetMode()==NM_Standalone) { Lobby(PC,W,H); return; }
+    if (!bReadLanguage)
+    {
+        bReadLanguage=true;
+        GConfig->GetBool(TEXT("Frostwake.HUD"),TEXT("German"),bGerman,GGameUserSettingsIni);
+    }
+    if (PC->WasInputKeyJustPressed(EKeys::F8))
+    {
+        bGerman=!bGerman;
+        GConfig->SetBool(TEXT("Frostwake.HUD"),TEXT("German"),bGerman,GGameUserSettingsIni);
+        GConfig->Flush(false,GGameUserSettingsIni);
+    }
+    const auto Language=[&]()
+    {
+        LabelRaw(bGerman ? TEXT("[ F8 ]  English") : TEXT("[ F8 ]  Deutsch"),W-80*S,H-33*S,.95f*S,Paper,true);
+    };
+    if (GetNetMode()==NM_Standalone) { Lobby(PC,W,H); Language(); return; }
     AFrostWarden* Me=Cast<AFrostWarden>(PC->GetPawn());
     AFrostState* GS=GetWorld()->GetGameState<AFrostState>();
     if (!Me || !GS || Me->Slot<0 || GS->Gears.Num()!=Frost::Size) return;
@@ -683,7 +778,8 @@ void AFrostHUD::DrawHUD()
         else UGameplayStatics::OpenLevel(this,FName(TEXT("/Engine/Maps/Entry")),true);
         return;
     }
-    if (Me->bChart) { Chart(Me,GS,W,H); return; }
+    if (Me->bChart) { Chart(Me,GS,W,H); Language(); return; }
+    Language();
     Selection=-1;
     const int32* G=GS->Gears.GetData();
     const int32 Chapter=Frost::Campaign::chapter(G);
@@ -695,23 +791,26 @@ void AFrostHUD::DrawHUD()
     }
     DrawRect(Ink,20*S,20*S,372*S,86*S);
     DrawRect(Tint(Me->Slot),20*S,20*S,3*S,86*S);
-    Label(ChapterTitle(Chapter),36*S,29*S,1.24f*S,Amber);
+    LabelRaw(Localize(ChapterTitle(Chapter)),36*S,29*S,1.24f*S,Amber,false,345*S);
     Label(FString::Printf(TEXT("%s   /   %d of 12   /   M   Chart"),*CoatName(Me->Slot),Frost::Campaign::count(G[0])),
         36*S,55*S,.96f*S,Tint(Me->Slot));
-    Label(GS->Online==2?TEXT("WASD   Move     E / Q   Operate     Esc   Leave"):TEXT("Waiting for a partner   /   UDP 7777"),36*S,80*S,.87f*S,Paper);
+    LabelRaw(Localize(GS->Online==2 ? TEXT("WASD   Move     E / Q   Operate     Esc   Leave")
+        : TEXT("Waiting for a partner   /   UDP 7777")),36*S,80*S,.87f*S,Paper,false,345*S);
     if (GS->bSaveFailed) Label(TEXT("Checkpoint unavailable. Check disk access."),35*S,114*S,S,Amber);
 
     static const TCHAR* Points[]={TEXT("N"),TEXT("NE"),TEXT("E"),TEXT("SE"),TEXT("S"),TEXT("SW"),TEXT("W"),TEXT("NW")};
+    static const TCHAR* GermanPoints[]={TEXT("N"),TEXT("NO"),TEXT("O"),TEXT("SO"),TEXT("S"),TEXT("SW"),TEXT("W"),TEXT("NW")};
+    const TCHAR* const* Directions=bGerman ? GermanPoints : Points;
     const double Yaw=PC->GetControlRotation().Yaw;
-    Label(Points[(FMath::RoundToInt(Yaw/45.)+8)&7],W*.5f,28*S,1.39f*S,Paper,true);
+    LabelRaw(Directions[(FMath::RoundToInt(Yaw/45.)+8)&7],W*.5f,28*S,1.39f*S,Paper,true);
     if (Tracking>=0)
     {
         const auto& Site=Frost::Campaign::Sites[Tracking];
         const FVector D=FVector(Site.north,Site.east,0)*100.-Me->GetActorLocation();
         const double Bearing=FMath::RadiansToDegrees(FMath::Atan2(D.Y,D.X));
-        const TCHAR* Heading=Points[(FMath::RoundToInt(Bearing/45.)+8)&7];
-        const FString Waypoint=FString::Printf(TEXT("%s   %s   %d m"),UTF8_TO_TCHAR(Site.name),Heading,int32(D.Size2D()*.01));
-        Label(Waypoint,W*.5f,62*S,S,Amber,true);
+        const TCHAR* Heading=Directions[(FMath::RoundToInt(Bearing/45.)+8)&7];
+        const FString Waypoint=FString::Printf(TEXT("%s   %s   %d m"),*Localize(UTF8_TO_TCHAR(Site.name)),Heading,int32(D.Size2D()*.01));
+        LabelRaw(Waypoint,W*.5f,62*S,S,Amber,true);
     }
     const int32 Id=Me->Aim();
     DrawRect(Id>0?Amber:Paper,W*.5f-2*S,H*.5f-2*S,4*S,4*S);

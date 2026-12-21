@@ -19,7 +19,7 @@
     <h1>Frostwake</h1>
     <div class="smallcaps subtitle">The Last Crossing</div>
   </div>
-  <div id="preamble">Three cable cars hang above the gorge. The register lists twenty-six passengers. From the far side, twenty-seven voices answer.</div>
+  <div id="preamble">Duke Ohnepixel sealed the city when the cable cars stopped. He swears the avalanche did it. A boy in the last car knows otherwise.</div>
   <div id="home">
     <button id="host" class="primary" disabled>Host expedition</button>
     <button id="resume" hidden>Resume expedition</button>
@@ -37,9 +37,10 @@
     <button type="button" class="text back">Back</button>
   </form>
   <div id="busy" hidden><div class="smallcaps" id="progress">Reaching the pass...</div><button class="text back">Cancel</button></div>
+<div id="languages" class="connection"><label for="language">Language</label><select id="language"><option value="en">English</option><option value="de">Deutsch</option></select></div>
   <div id="error" role="alert"></div>
 </section>
-<div id="edition"><span class="diamond"></span> Vespera &nbsp; / &nbsp; Two-player co-op</div>
+<div id="edition"><span class="diamond"></span> Vespera &nbsp; / &nbsp; <span>Two-player co-op</span> · 0.2</div>
 <div id="hud" hidden>
    <div id="topLeft" class="glass"><div id="identity"></div><div id="goal"></div></div>
    <div id="compass"><span id="bearing">N</span><div id="course"></div></div>
@@ -52,10 +53,10 @@
 </div>
 <section id="atlas" hidden>
   <div id="folio">
-    <div class="heading"><div><div class="smallcaps gold">The watch register</div><h2>Vespera</h2></div><button class="text" id="closeMap">Close &nbsp; ×</button></div>
+    <div class="heading"><div><div class="smallcaps gold">The watch register</div><h2 id="chapter">Vespera</h2></div><button class="text" id="closeMap"><span>Close</span> &nbsp; ×</button></div>
     <div class="columns">
-      <div id="map"><canvas id="paper" width="1320" height="1150"></canvas><div id="pins"></div><div id="persons"></div></div>
-      <div id="ledger"><div id="summary" class="smallcaps"></div><div id="places"></div><h3 id="record"></h3><p id="entry"></p></div>
+      <div id="map"><canvas id="paper" width="2400" height="1900"></canvas><div id="pins"></div><div id="persons"></div></div>
+      <div id="ledger"><p id="story"></p><div id="summary" class="smallcaps"></div><div id="places"></div><h3 id="record"></h3><p id="entry"></p></div>
     </div>
     <footer><span><em>◆</em> Townsfolk &nbsp; · &nbsp; <strong>✓</strong> Complete &nbsp; · &nbsp; <span id="mapRole"></span></span><span>Select a site to track it</span></footer>
   </div>

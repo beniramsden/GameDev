@@ -1,3 +1,5 @@
+import {tr,initLanguage,german} from './locale.js';
+import {entrances,waypoint} from './routes.js';
 import {Vector3} from 'three';
 import {createView} from './view.js';
 import {createSound} from './music.js';
@@ -10,20 +12,26 @@ import world from '../Content/Data/World.json';
 import meshes from '../Content/Data/Meshes.json';
 import targets from '../Content/Data/Targets.json';
 
+initLanguage();
 const $=id=>document.getElementById(id);
 const show=(id,on=true)=>{$(id).hidden=!on};
-const text=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t};
+const text=(id,t)=>{t=tr(t);if($(id).textContent!==t)$(id).textContent=t};
 const click=(id,fn)=>$(id).onclick=fn;
 const canvas=$('game'),logic=campaign(binary),{sites,state}=logic,space=createSpace(world);
 const noise=createSound(),keys=new Set();
 logic.start(42);
 let selected=0,view,session,phase='home',paused=false,mute=false,warning=0,
-    lastBits=0,serial=0,ended=false,bob=0,drag=false,screenTime=0;
+    lastBits=0,lastGates=0,meetMara=true,serial=0,ended=false,bob=0,drag=false,screenTime=0;
 const now=()=>performance.now()/1000;
-const journal=createJournal(sites,targets,space.obstacles,n=>{selected=n});
+const journal=createJournal(logic,targets,space.obstacles,n=>{selected=n;meetMara=false});
+const available=site=>!site.requires||!!(state[216]&site.requires);
+const nextSite=()=>Math.max(0,sites.findIndex(d=>available(d)&&!(state[0]&d.bit)));
+const chapter=()=>['','I','II','III','IV','V','✦'][logic.chapter()]+' · '+logic.chapterName();
+const mara={name:targets[0][4],x:targets[0][1],y:targets[0][2],requires:0};
+const validSave=()=>readSave(state.length,logic.validProgress);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const placeNames=['E','NE','N','NW','W','SW','S','SE'];
-const direction=a=>placeNames[(Math.round(a*4/Math.PI)%8+8)%8];
+const direction=a=>(german?['O','NO','N','NW','W','SW','S','SO']:placeNames)[(Math.round(a*4/Math.PI)%8+8)%8];
 const statusLabels={online:'Online',relay:'LAN / VPN',local:'Two tabs'};
 function report(message,seconds=4){
   if(!message)return;
@@ -33,23 +41,25 @@ function ui(mode){
   keys.clear();drag=false;
   phase=mode;
   for(const s of ['home','busy','codeform'])show(s,mode===s);
+  show('languages',mode==='home'||mode==='codeform');
   show('overlay',mode==='dialog');
   show('atlas',mode==='atlas');
   show('hud',mode==='game');
   document.body.classList.toggle('play',!!session&&(phase==='game'||phase==='dialog'||phase==='atlas'));
   if(mode!=='game'&&document.pointerLockElement)document.exitPointerLock();
   if(mode==='home'){
-    text('error','');show('resume',!!readSave(state.length));$('host').disabled=!view;
+    text('error','');show('resume',!!validSave());$('host').disabled=!view;
   }
 }
 function leave(note=''){
   session?.close();session=null;lastBits=0;serial=0;ended=false;paused=false;otherView=null;
+  logic.start(42);space.setGates(0);
   ui('home');text('error',note);
 }
 function start(mode,code='',save=null){
   noise.unlock();ui('busy');text('progress','Opening the watch…');text('error','');
   selected=0;screenTime=0;lastBits=save?.[0]||0;
-  if(save)selected=Math.max(0,sites.findIndex(d=>!(lastBits&d.bit)));
+  lastGates=0;meetMara=!save;warning=0;
   show('invite',!code&&mode!=='practice');
   session=startSession({logic,mode,space,targets,code,save,noise,report,onStatus(key,message){
     if(key==='error')return leave(message);
@@ -60,11 +70,12 @@ function start(mode,code='',save=null){
     else if(key==='connected')report(mode==='practice'?'Practice · Press V to switch wardens. Both stay where you leave them.':message,5);
     else report(message);
   }});
+  if(save){lastGates=state[216];selected=nextSite()}
 }
 async function copyInvite(){
   if(!session?.host||session.solo)return;
   const {code,mode}=session;
-  const link=mode==='online'&&location.protocol==='https:'?location.origin+location.pathname+'#join='+code:code;
+  const link=mode==='online'&&location.protocol==='https:'?location.origin+location.pathname+location.search+'#join='+code:code;
   let message;
   try{
     await navigator.clipboard.writeText(link);
@@ -76,16 +87,18 @@ async function copyInvite(){
 click('copyInvite',copyInvite);
 function dialog(help=false,ending=false){
   paused=!!session;ui('dialog');
-  text('eyebrow',ending?'The last crossing':help?'Watch handbook':'Frostwake');
-  text('topic',ending?'Twenty-seven voices':help?'Two wardens':'Expedition menu');
+  text('eyebrow',ending?'The Last Crossing':help?'Watch handbook':'Frostwake');
+  text('topic',ending?'Vespera Unbound':help?'Two wardens':'Expedition menu');
   $('guideText').innerHTML='';
-  const para=t=>{const p=document.createElement('p');p.textContent=t;$('guideText').append(p)};
-  if(ending){para(logic.card(0,-2));para(sites[11].evidence)}
+  const para=t=>{const p=document.createElement('p');p.textContent=tr(t);$('guideText').append(p)};
+  if(ending){para(logic.story());para(logic.card(0,-2))}
   else{
     if(session)para(session.solo?'Practice · V switches between the two wardens.':'Room '+session.code+' · '+statusLabels[session.mode]+'. Timers keep running while this menu is open.');
     if(help)para('Both choose Online. One hosts and shares the six-character code. The other chooses Join a friend. Keep Discord open for voice. Direct connections may reveal your IP address to your friend.');
-    para('Talk to Steward Mara just north of the market entrance. The order of repairs is up to you. Compare what each warden sees. Your tools and readings differ.');
+    para(logic.story());
+    if(help)para('Compare your readings. A new route opens each time you break one of the Duke’s locks. Check M for your next lead.');
     $('guideText').insertAdjacentHTML('beforeend','<dl><dt>W A S D</dt><dd>Move · Shift to walk</dd><dt>Mouse / arrows</dt><dd>Look · click to capture</dd><dt>E / Q</dt><dd>Use / alternate</dd><dt>F</dt><dd>Mark a spot</dd><dt>M / Tab</dt><dd>Map and evidence</dd><dt>Esc</dt><dd>Release mouse / menu</dd></dl>');
+    $('guideText').querySelectorAll('dt,dd').forEach(el=>el.textContent=tr(el.textContent));
     if(help)para('For a local test choose Two tabs in both windows. LAN / VPN requires the included relay. Practice lets you control both players with V.');
     if(session?.host&&!session.solo)para('Repairs save automatically in this browser. A new expedition replaces the previous save at the first completed repair.');
   }
@@ -103,7 +116,7 @@ function map(){
   journal.update(session.people,session.who,session.ready);
 }
 click('host',()=>start($('mode').value));click('practice',()=>start('practice'));
-click('resume',()=>start($('mode').value,'',readSave(state.length)));
+click('resume',()=>start($('mode').value,'',validSave()));
 click('guide',()=>dialog(true));click('closeMap',back);click('backToGame',back);
 click('quit',()=>leave());click('join',()=>{ui('codeform');$('code').value='';$('code').focus()});
 click('sound',()=>{mute=!mute;noise.unlock();noise.mute(mute);text('sound',mute?'Sound off':'Sound on')});
@@ -177,33 +190,38 @@ const mark=(cls='')=>{
     el.hidden=!enabled||v.z>1||v.z<0||Math.abs(v.x)>.98||Math.abs(v.y)>.92;
     if(el.hidden)return;
     el.style.left=(v.x+1)*50+'%';el.style.top=(1-v.y)*50+'%';
+    label=tr(label);
     if(el.textContent!==label)el.textContent=label;
   };
 };
 const partnerMark=mark('other'),track=mark(),ping=mark('other');
 const hints=targets.map(()=>mark());
 function hud(t){
-  const {me,ready,who,other,signal,solo}=session,mask=state[0],site=sites[selected];
-  const complete=sites.reduce((n,d)=>n+!!(mask&d.bit),0);
-  text('identity',(who?'Frost':'Ember')+'   ·   '+complete+' / 12');
-  text('goal',mask&32?'The crossing is safe':complete===11?'Take the twin brakes':me.y< -32&&!mask?'Speak to Steward Mara':site.name+'   ·   '+Math.round(dist(me,site))+' m');
+  const {me,ready,who,other,signal,solo}=session,mask=state[0],gates=state[216];
+  if(mask||dist(me,mara)<2.65||me.y> -98||Math.abs(me.x)>11)meetMara=false;
+  const site=meetMara?mara:sites[selected],dest=waypoint(me,site,gates);
+  const victory=!!(mask&32);
+  text('identity',(who?'Frost':'Ember')+'   ·   '+chapter());
+  text('goal',victory?'The crossing is safe':site.name+'   ·   '+Math.round(dist(me,site))+' m');
   text('room',solo?'V   ·   Switch wardens':(ready?'Together':'Waiting')+'   ·   '+session.code);
   text('hint',document.pointerLockElement?'':screenTime<18?'Click to look around · WASD to move':'Click to look · P for menu');
   text('bearing',direction(me.yaw));
-  text('course',mask&32?'':direction(Math.atan2(site.y-me.y,site.x-me.x))+' · '+site.name);
+  text('course',victory?'':direction(Math.atan2(dest.y-me.y,dest.x-me.x))+' · '+dest.name);
   partnerMark(other.x,other.y,2.15,(who?'Ember':'Frost')+' · '+Math.round(dist(me,other))+' m',ready&&dist(me,other)>1.7);
-  track(site.x,site.y,4.2,site.name,dist(me,site)>11);
+  track(dest.x,dest.y,3.6,dest.name,!victory&&dist(me,dest)>(meetMara?9:10));
   ping(signal?.x||0,signal?.y||0,1.6,'Signal',!!signal);
   const target=aim(me,targets);
   targets.forEach(([id,x,y,z,title],i)=>{
-    const d=Math.hypot(me.x-x,me.y-y);
-    hints[i](x,y,Math.max(1.25,z+.64),title,d<(id<8?10:5)&&d>1&&id!==target?.[0]);
+    const gate=logic.targetGate(id),d=Math.hypot(me.x-x,me.y-y);
+    hints[i](x,y,Math.max(1.25,z+.64),title,(!gate||!!(gate&gates))&&d<(id<8?10:5)&&d>1&&id!==target?.[0]);
   });
   $('hud').classList.toggle('aim',!!target);
-  let body=logic.card(who,target?.[0]||-3),title=target?.[4]||sites.find(d=>dist(me,d)<8)?.name||'The watch';
-  if(!body&&!mask&&screenTime<18){
+  let body=logic.card(who,target?.[0]||-3),title=target?.[4]||sites.find(d=>available(d)&&dist(me,d)<8)?.name||'The watch';
+  const locked=entrances.find(g=>!(gates&g.to)&&dist(g,me)<7);
+  if(!body&&locked){title=locked.name;body=logic.closed(locked.to)}
+  if(!body&&!mask&&meetMara&&screenTime<18){
     title='The watch begins';
-    body='Find Mara by the market. Face people or tools to inspect them.\nM   Choose a destination     E / Q   Interact';
+    body='Find Mara on the left. Face people or tools to inspect them.\nM   Choose a destination     E / Q   Interact';
   }
   if(mask&32&&state[1]<150){title='The crossing';body='Look north. The cars are coming home.'}
   show('prompt',!!body);text('station',title);text('lines',body);
@@ -227,7 +245,7 @@ function frame(){
     move(Math.min(dt,.1));
     if(!(paused&&session.solo))session.advance(dt);
     const {who,people,ready,me,other}=session;
-    if(phase==='atlas')journal.update(people,who,ready,state[0]);
+
     if(phase==='game')screenTime+=dt;
     if(ready){
       if(state[4]!==serial&&state[3]>=21&&state[3]<=24)noise.bell(state[3]);
@@ -236,12 +254,21 @@ function frame(){
         for(const d of sites)if((state[0]&d.bit)&&!(lastBits&d.bit)){
           noise.complete(d.bit);report(d.name+'  ·  Complete\n'+d.evidence,8);
         }
-        if(state[0]&sites[selected].bit) selected=Math.max(0,sites.findIndex(d=>!(state[0]&d.bit)));
+        if((state[0]&sites[selected].bit)||!available(sites[selected]))selected=nextSite();
+        if(state[216]!==lastGates){
+          const opened=state[216]&~lastGates;
+          const unlocks=sites.findIndex(d=>(opened&d.requires)&&!(d.bit&state[0]));
+          if(unlocks>=0)selected=unlocks;
+          const title=opened===2?'West lock open':opened===4?'East lock open':chapter();
+          report(title+'\n'+logic.story(),10);
+          lastGates=state[216];
+        }
         lastBits=state[0];
       }
       if(!ended&&state[1]>=150&&phase==='game'){ended=true;dialog(false,true)}
     }
-    const near=sites.find(d=>dist(me,d)<8);
+    if(phase==='atlas')journal.update(people,who,ready,state[0],selected);
+    const near=sites.find(d=>available(d)&&dist(me,d)<8);
     noise.tick(time,dt,me.moving,near?.bit||0,state[0]);
     if(ready){
       if(!otherView||otherView.slot!==other.slot||dist(otherView,other)>4)otherView={...other};
@@ -268,5 +295,5 @@ try{
     if(location.protocol==='https:')history.replaceState(null,'',location.pathname+location.search);
   }
 }catch(err){
-  console.error(err);$('loading').textContent='Could not start the 3D view. Enable WebGL 2 and hardware acceleration in a current desktop browser.';
+  console.error(err);text('loading','Could not start the 3D view. Enable WebGL 2 and hardware acceleration in a current desktop browser.');
 }

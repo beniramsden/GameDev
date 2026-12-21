@@ -107,6 +107,20 @@ void replay(int seed)
         assert(written == restored);
         assert(restored[216]==opened && !restored[90]);
         assert(restored[0] == live[0] && restored[6] == live[6]);
+        if (restored[6])
+        {
+            for (int i : {88,89})
+            {
+                assert(restored[i] == live[i]);
+                for (int bad : {-1,6})
+                {
+                    State corrupt = written;
+                    corrupt[i] = bad;
+                    assert(!copyFinished(restored.data(),corrupt.data(),seed));
+                    assert(restored == written);
+                }
+            }
+        }
         assert(!restored[48] && !restored[57] && !restored[68]);
         assert(!restored[96] && !restored[97] && !restored[121] && !restored[122]);
         assert(!restored[Frost::Cargo::Flight] && !restored[Frost::Cargo::Hand]);

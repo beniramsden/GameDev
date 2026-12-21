@@ -70,20 +70,29 @@ async function capture(page,name,measure=false) {
 
 async function practice(page) {
     await capture(page,'menu',true);
+    await page.selectOption('#language','de');
+    await expect(page.locator('#host')).toHaveText('Expedition starten');
+    await expect(page.locator('html')).toHaveAttribute('lang','de');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('frostwake.lang')),'de');
+    await capture(page,'menu-de');
     await page.click('#guide');
     await page.waitForSelector('#overlay');
+    await expect(page.locator('#guideText')).toContainText('Herzog Ohnepixel');
     await capture(page,'guide');
     await page.click('#backToGame');
     await page.click('#practice');
     await page.waitForSelector('#hud');
+    await expect(page.locator('#identity')).toContainText('Südtor',{timeout:30000});
     await capture(page,'arrival',true);
     await page.keyboard.press('m');
     await page.waitForSelector('#atlas');
-    assert.equal(await page.locator('#pins button').count(),12);
-    const places=page.locator('#places button');
-    assert.equal(await places.count(),12);
-    await places.nth(3).click();
-    await expect(places.nth(3)).toHaveClass(/active/);
+    assert.equal(await page.locator('#pins button:visible').count(),2);
+    const places=page.locator('#places button:visible');
+    assert.equal(await places.count(),2);
+    await places.nth(1).click();
+    await expect(places.nth(1)).toHaveClass(/active/);
+    await expect(page.locator('#record')).toHaveText('Glockenturm');
+    await expect(page.locator('#entry')).toContainText('Südtor');
     await capture(page,'journal');
     const pos=()=>page.locator('#persons .person').first().evaluate(el=>parseFloat(el.style.top));
     const start=await pos();
@@ -100,7 +109,7 @@ async function practice(page) {
     await page.waitForSelector('#atlas');
     const end=await pos();
     assert.ok(start>end,'Walking north should move the map marker');
-    console.log('Movement in metres', (start-end)*1.15);
+    console.log('Northward map movement in percentage points',start-end);
     await page.click('#closeMap');
     await page.keyboard.press('v');
     await expect(page.locator('#identity')).toContainText(/frost/i,{timeout:30000});
@@ -111,6 +120,8 @@ async function practice(page) {
     await page.click('#sound');
     await page.click('#quit');
     await page.waitForSelector('#home');
+    await page.selectOption('#language','en');
+    await expect(page.locator('#host')).toHaveText('Host expedition');
     assert.deepEqual(failures,[]);
 }
 try {

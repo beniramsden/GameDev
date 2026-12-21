@@ -80,8 +80,17 @@ function path(me,ids) {
     }
     throw Error('No path to '+ids.join(','));
 }
-window.approach=async()=>{
-    const p=sesh.me, waypoints=path(p,sesh.host?[21,22]:[23,24]);
+// Probe each peer's actual collision map independently. A long sweep must
+// stop at a closed gate, even when it would end beyond the other side.
+window.gateProbe=()=>{
+    const south={x:0,y:-60.5}, high={x:0,y:16.5};
+    space.move(south,0,5);
+    space.move(high,0,5);
+    return {mask:words[216],chapter:logic.chapter(),south:south.y,
+        entry:space.clear(0,-58),high:high.y};
+};
+window.approach=async(ids)=>{
+    const p=sesh.me, waypoints=path(p,ids || (sesh.host?[21,22]:[23,24]));
     let travel=0;
     for(const goal of waypoints){
         for(;;) {
@@ -116,7 +125,7 @@ function melody(low,high) {
     return options[0];
 }
 
-test('Two wardens restore the Belfry over real session transports', {timeout:120000},async t=>{
+test('Two wardens restore the Belfry and Foundry, open Southgate and resume together', {timeout:120000},async t=>{
     const temp=await mkdtemp(join(tmpdir(),'frostwake-duo-'));
     t.after(()=>rm(temp,{recursive:true,force:true}));
     const html=join(temp,'duo.html');
@@ -159,6 +168,17 @@ test('Two wardens restore the Belfry over real session transports', {timeout:120
             await guest.waitForFunction(state=>state.every((v,i)=>words[i]===v),expected);
             assert.deepEqual(await snapshot(guest),expected);
         };
+        const checkGates=async unlocked=>{
+            for (const tab of [host,guest]) {
+                const state=await tab.evaluate(()=>gateProbe());
+                assert.equal(state.mask,unlocked?1:0);
+                assert.equal(state.chapter,unlocked?2:1);
+                assert.equal(state.entry,unlocked);
+                if(unlocked)assert.ok(Math.abs(state.south+55.5)<1e-5,'Southgate still blocks travel');
+                else assert.ok(state.south > -60.5 && state.south < -58,'Closed Southgate skipped');
+                assert.ok(state.high > 16.5 && state.high < 19,'High Ward must remain locked');
+            }
+        };
         const code=await open(host);
         await until(host,'waiting');
         await open(wrong,code==='ABCDEF'?'FEDCBA':'ABCDEF');
@@ -168,6 +188,7 @@ test('Two wardens restore the Belfry over real session transports', {timeout:120
         assert.equal(await host.evaluate(()=>sesh.who),0);
         assert.equal(await guest.evaluate(()=>sesh.who),1);
 
+        await checkGates(false);
         // Test out-of-reach input and a stale position arriving from the guest.
         assert.match(await guest.evaluate(()=>{sesh.use(1);return notices.at(-1)}),/closer/i);
         await guest.evaluate(()=>{
@@ -221,8 +242,57 @@ test('Two wardens restore the Belfry over real session transports', {timeout:120
         await Promise.all([until(host,'connected'),until(guest,'connected')]);
         await checkSync();
         assert.equal((await snapshot(guest))[0],2);
+        await checkGates(false);
+        // Use the restored run, with no injected checkpoint. Walk both players
+        // to opposite consoles. The left operates the first two columns, the
+        // right the last. The first pipe distinguishes the two possible coils.
+        await Promise.all([host,guest].map((p,i)=>p.evaluate(id=>approach([id]),10+i)));
+        const start=await snapshot(host);
+        const coil=[5,10].includes(start[10]) ? [10,10,12,6,10,9,3,10,10]
+                                              : [12,6,12,5,5,5,3,9,3];
+        for(const [side,tab] of [host,guest].entries()){
+            const index=19+side;
+            for(const cell of side?[2,5,8]:[0,1,3,4,6,7]){
+                for(let tries=0;;++tries){
+                    const state=await snapshot(host);
+                    if(state[0]&1 || state[10+cell]===coil[cell])break;
+                    assert.ok(tries<10,'Failed to align fitting '+cell);
+                    const rotate=state[index]===cell;
+                    const change=rotate ? 10+cell : index;
+                    await tab.waitForTimeout(85);
+                    await tab.evaluate(([id,dir])=>{focusBell(id);sesh.use(dir)},[10+side,rotate?1:-1]);
+                    for(const peer of [host,guest])await peer.waitForFunction(
+                        ([k,old])=>words[k]!==old,[change,state[change]]);
+                }
+            }
+        }
+        await checkSync();
+        await checkGates(true);
+        const completed=await snapshot(host);
+        assert.equal(completed[0],3);
+        assert.deepEqual(await host.evaluate(()=>saved()),completed);
+        // A guest joining an active run starts with a new collision map.
+        // Its first world snapshot must open the same doors as the host's.
+        await guest.evaluate(()=>sesh.close());
+        await until(host,'disconnected');
+        await open(guest,resumed);
+        await Promise.all([until(host,'connected'),until(guest,'connected')]);
+        await checkSync();
+        await checkGates(true);
+        assert.deepEqual(await snapshot(guest),completed);
+        // Now close the host too. The saved run has to restore the unlock.
+
+        await host.evaluate(()=>sesh.close());
+        assert.match(await until(guest,'error'),/ended/i);
+        const unlocked=await open(host,'',true);
+        await until(host,'waiting');
+        await open(guest,unlocked);
+        await Promise.all([until(host,'connected'),until(guest,'connected')]);
+        await checkSync();
+        assert.deepEqual(await snapshot(guest),completed);
+        await checkGates(true);
         assert.deepEqual(errors,[]);
         sub.diagnostic('Walked '+distances.map(v=>v.travel.toFixed(1)).join(' and ')+
-            ' metres. Played '+calls.join(', ')+'. Rejoined and resumed.');
+            ' metres. Played '+calls.join(', ')+'. Both peers passed Southgate after rejoining and resuming.');
     });
 });

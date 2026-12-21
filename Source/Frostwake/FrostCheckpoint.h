@@ -19,6 +19,17 @@ inline bool copyFinished(int* dest, const int* source, int seed)
     Campaign::start(s, seed);
     s[0] = done;
     s[6] = cars;
+    if (cars)
+    {
+        // Each winch keeps its place in the book after the car is safe.
+        // Continue on those pages just as in uninterrupted play, without
+        // restoring a filed accusation, its owner or a pending brake pull.
+        for (int i = 88; i <= 89; ++i)
+        {
+            if (source[i] < 0 || source[i] >= 6) return false;
+            s[i] = source[i];
+        }
+    }
     if (done & Foundry)
     {
         for (int i = 10; i <= 18; ++i)
