@@ -386,6 +386,35 @@ void rescue(Run& g)
     Melody moves{};
     for (int car = 0; car < 3; ++car)
     {
+        // Read both records from the winches, as the two wardens do.
+        constexpr const char* matches[3][2] = {
+            {"Five grooves", "Brass in five teeth"},
+            {"90 tolls", "35 toll crowns"},
+            {"Cut car III", "Duke's ring"}
+        };
+        if (!g.trace)
+        {
+            g.action(0,61);
+            g.blocked(0,62);
+            g.disconnect();
+            REQUIRE(g.s[90]==0);
+            g.action(0,61);
+            g.action(1,62);
+            REQUIRE(!g.s[90] && g.s[92]);
+        }
+        for (int side=0;side<2;++side)
+        {
+            for (int tries=0; ;++tries)
+            {
+                REQUIRE(tries<6);
+                auto text = g.read(side,61+side);
+                REQUIRE(text.find("Ohnepixel")!=std::string::npos);
+                if (text.find(matches[car][side])!=std::string::npos) break;
+                g.action(side,61+side,-1);
+            }
+            g.action(side,61+side);
+        }
+        REQUIRE(g.s[90]==3);
         const int west = g.read(1,62).find("SLACK") != std::string::npos ? 1 : -1;
         const int east = g.read(0,61).find("SLACK") != std::string::npos ? 1 : -1;
         moves[car*2] = west;

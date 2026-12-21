@@ -13,8 +13,7 @@ import {aim, createSpace} from '../Web/space.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const suites = ['rules', 'ice', 'cargo', 'flame'];
-const pairs = {ice:64|128, cargo:256|512, flame:1024|2048};
-const base = 31, brakes = 32, all = 4095;
+const all = 4095;
 
 function nativeSuite(dir, name) {
     const exe = join(dir, name + (process.platform === 'win32' ? '.exe' : ''));
@@ -26,6 +25,10 @@ function nativeSuite(dir, name) {
     const options = {cwd:dir, encoding:'utf8', timeout:60000};
     execFileSync(compiler,flags,options);
     execFileSync(exe,[],options);
+    if(name==='checkpoint') return (seed,rows) => {
+        const input=rows.map(row=>row.join(',')).join('\n')+'\n';
+        execFileSync(exe,[String(seed)],{...options,input});
+    };
     return seed => {
         const csv = execFileSync(exe,['--trace',String(seed)],options);
         return csv.trim().split(/\r?\n/).map(line => {
@@ -56,22 +59,62 @@ function posesForTargets(targets, space) {
     return poses;
 }
 
+// Assemble independent native puzzle solutions in a legal chapter order.
+function journey(traces, seed) {
+    const groups = new Map();
+    const add = (bit,row) => {
+        if (!groups.has(bit)) groups.set(bit,[]);
+        groups.get(bit).push(row);
+    };
+    for(const row of traces.rules(seed)) {
+        const id=row[1];
+        add(id<20 ? 1 : id<30 ? 2 : id<40 ? 4 : id<50 ? 8 : id<60 ? 16 : 32,row);
+    }
+    for(const row of traces.ice(seed)) add(row[3]<0 ? 64 : 128,row);
+    for(const row of traces.flame(seed)) add(row[3]<0 ? 1024 : 2048,row);
+    let lines=false;
+    for(const row of traces.cargo(seed)) {
+        if (row[1]>=120) lines=true;
+        add(lines ? 512 : 256,row);
+    }
+    assert.equal(groups.size,12);
+    let key=seed>>>0;
+    function permute(bits) {
+        const result=[];
+        while(bits.length) {
+            const n=bits.length;
+            result.push(...bits.splice(key%n,1));
+            key=Math.floor(key/n);
+        }
+        return result;
+    }
+    const order=[...permute([1,2]),...permute([16,64,128]),...permute([1024,2048]),
+        ...permute([4,8,256,512]),32];
+    return order.map(bit=>[bit,groups.get(bit)]);
+}
+
+function doors(mask) {
+    return [[3,1],[83,2],[147,4],[3283,8],[4063,16]]
+        .reduce((flags,[needs,bit])=>flags|((mask&needs)===needs ? bit:0),0);
+}
+
 test('native puzzle suites and complete rescue through the browser WebAssembly API', {timeout:180000}, async t => {
     const dir=await mkdtemp(join(tmpdir(),'vespera-campaign-'));
     t.after(() => rm(dir,{force:true,recursive:true}));
     const traces=Object.fromEntries(suites.map(name=>[name,nativeSuite(dir,name)]));
+    const checkpoint=nativeSuite(dir,'checkpoint');
     const game=campaign(await readFile(join(root,'Web','rules.wasm')));
     const data=async file => JSON.parse(await readFile(join(root,'Content','Data',file+'.json'),'utf8'));
     const targets=await data('Targets');
     const centers=new Map(targets.map(([id,x,y])=>[id,[x,y]]));
     const space=createSpace(await data('World'));
+    space.setGates(31);
     const poses=posesForTargets(targets,space);
     assert.equal(game.sites.length,12);
     assert.equal(game.sites.reduce((mask,site)=>mask|site.bit,0),all);
     assert.equal(game.state.length,224);
 
-    // The first 120 seeds enumerate all core restoration orders, including
-    // seed 42. Exercise the full range of the engine's signed seed as well.
+    // Vary the order of repairs inside each chapter and exercise signed seeds.
     const seeds=[...Array.from({length:120},(_,i)=>i),-2147483648,2147483647,999999,20260101];
     const orders=new Set();
     for (const seed of seeds) {
@@ -80,7 +123,8 @@ test('native puzzle suites and complete rescue through the browser WebAssembly A
         assert.equal(state[0],0);
         assert.equal(state[1],0);
         const order=[];
-        const xy=[-1,-40,1,-40];
+        const xy=[-1,-110,1,-110];
+        space.setGates(0);
         function replay(rows,expected) {
             for (const [slot,id,dir,...coords] of rows) {
                 const before=state[0];
@@ -102,30 +146,34 @@ test('native puzzle suites and complete rescue through the browser WebAssembly A
                 }
                 game.tick();
                 assert.equal(state[0]&before,before);
-                if ((state[0]^before)&base) order.push(state[0]^before);
+                assert.equal(state[216],doors(state[0]));
+                if (state[0]!==before) {
+                    order.push(state[0]^before);
+                    space.setGates(state[216]);
+                }
             }
             assert.equal(state[0],expected,'Wrong restoration mask at seed ' + seed);
         }
 
-        const core=traces.rules(seed);
-        const finish=core.splice(-6);
-        assert.ok(finish.every(([,id])=>id===61 || id===62));
-        replay(core,base);
-        orders.add(order.join(','));
-        // The departure brake must still be locked after the original five.
-        replay([[0,61,1]],base);
-        assert.equal(state[5],0);
-        let mask=base;
-        const remaining=Object.keys(pairs);
-        while (remaining.length) {
-            const [name]=remaining.splice((seed>>>0)%remaining.length,1);
-            mask|=pairs[name];
-            replay(traces[name](seed),mask);
+        const route=journey(traces,seed);
+        if (seed>0 && seed<=1000000) checkpoint(seed,route.flatMap(([,rows])=>rows));
+        let mask=0;
+        for(const [bit,rows] of route){
+            const old=state.slice();
+            for(const [gate,id] of [[1,50],[1,71],[1,81],[2,130],[4,141],[8,31],[8,120],[16,61]]) {
+                if(!(state[216]&gate)){
+                    assert.ok(game.act(0,id,1).length);
+                    assert.deepEqual(state,old,'locked control altered the campaign: '+id);
+                }
+            }
+            mask|=bit;
+            replay(rows,mask);
             if (seed%2===0) game.leave(1);
             assert.equal(state[0],mask);
         }
-        assert.equal(mask,all^brakes);
-        replay(finish,all);
+        orders.add(order.join(','));
+        assert.equal(mask,all);
+        assert.equal(state[216],31);
         assert.equal(state[6],3);
         assert.equal(state[1],1);
         for (let k=1;k<150;k++) game.tick();
@@ -134,8 +182,8 @@ test('native puzzle suites and complete rescue through the browser WebAssembly A
         game.tick();
         assert.equal(state[0],all);
         assert.equal(state[1],150);
-        assert.ok(game.card(1,-2).length>0);
+        assert.match(game.card(1,-2),/Ohnepixel/);
     }
-    assert.equal(orders.size,120);
-    t.diagnostic(seeds.length+' complete rescues, '+orders.size+' core orders, '+poses.size+' interactive targets');
+    assert.ok(orders.size>=120);
+    t.diagnostic(seeds.length+' complete rescues, '+orders.size+' chapter orders, '+poses.size+' interactive targets');
 });

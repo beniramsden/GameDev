@@ -9,6 +9,7 @@ from random import Random
 
 import architecture as art
 import castle as city
+import botany
 
 
 def _plane(f,x,y,z,w,h,col):
@@ -227,7 +228,7 @@ def _ducal_seal(f):
 
 def _balcony(t,w,z,d=1.6):
     """The duke's loge. The stone lip is below the actor's feet."""
-    city.art.cornice(t,z-.538,w,d,.538)
+    art.cornice(t,z-.538,w,d,.538)
     for side in (-1,1):
         t.b(side*(w*.5-.13),0,z+.399,.261,d,.8,city.IVORY)
         t.e(side*(w*.5-.13),-.41*d,z+.959,.408,.408,.408,city.GOLD)
@@ -345,3 +346,97 @@ def borders(t):
     _balcony(t.at(0,43.42),6.224,7.55,1.753)
     for side in (-1,1):
         t.b(side*2.49,44.11,6.744,.276,.437,1.451,city.BEAM)
+
+
+def south(t):
+    """Southgate pilgrimage road and alleys leading towards the repair yards."""
+    u=t.at(0,-70)
+    for side in (-1,1):
+        for x,y in ((16.2,-21.8),(56.2,-4.11),(28.13,-39.22),(24.72,.93)):
+            v=u.at(x*side,y)
+            botany.blossom(v.s,v.x,v.y,5.8,v.z)
+            v.b(0,0,.336,.36,.36,.672,city.BEAM,hard=True)
+    u.b(0,-20,-1.5,130.57,64,3,city.FLAG,hard=True)
+    rng=Random(982)
+    city.road(u,(0,-52),(0,12),8.61,rng,h=.023)
+    city.road(u,(-60,-20),(60,-20),7.18,rng,h=.009)
+    city.road(u,(-54,-5),(54,-5),4.232,rng,h=.016)
+    for side in (-1,1):
+        city.road(u,(side*32,-44),(side*32,10),5.12,rng,h=.013)
+        city.road(u,(side*6,-33),(side*31,-20),4.49,rng,h=.02)
+        city.paving(u.at(side*32,-20),8,city.RED if side<0 else city.TEAL)
+        city.fountain(u.at(side*20.3,-19))
+        house(u.at(side*16.35,-40.89,0,-side*90),13.65,8.8,12.22,4+side,side_windows=True)
+        house(u.at(side*10.75,-45.21,0,180),10.42,8.34,9.14,7+side)
+        house(u.at(side*33.18,-41.17,0,180),14.14,9.37,11.88,51+side)
+        house(u.at(side*49.26,-42.9,0,180),13.14,8.91,8.58,37+side)
+        house(u.at(side*59.99,-34.68,0,-90*side),10.21,8.33,12.57,76+side)
+        city.market(u.at(side*16.7,-28.17,0,side*19),city.TEAL if side<0 else city.RED,1)
+        city.handcart(u.at(side*19.82,-35.33,0,side*29),city.ROSE)
+        for i in range(4):
+            house(u.at(side*(11.74+13.41*i),6.91),10.926,4.799,8.543+3.7*(i%2),
+                  31+side+i,side_windows=True,rear=False)
+        city.laundry(u.at(side*16.43,-25.41,7.12),15.58,True)
+        for x in (8.64,24.22):
+            u.b(side*x,-25.41,3.571,.188,.182,7.142,city.WOOD,hard=True)
+        for y in (-39,-27,-11,2):
+            city.cypress(u.at(side*57.86,y),7.46+.47*cos(y))
+    city.via_del_sole(u)
+    city.smithy(u)
+    city.basilica(u)
+    house(u.at(0,-49.31,0,180),10.46,7.691,12.18,2)
+
+
+def canals(t):
+    """The low eastern and western wards flank the glass and mirror workshops."""
+    rng=Random(603)
+    for side in (-1,1):
+        t.b(side*90.18,0,-1.5,49.89,64.38,3,city.FLAG,hard=True)
+        city.road(t,(side*65,0),(side*114,0),5.65,rng,h=.013)
+        for x in (78,109):
+            city.road(t,(side*x,-29),(side*x,29),4.888,rng,h=.019)
+        city.paving(t.at(side*95,0),8.208,city.TEAL,raised=.023)
+        for sign in (-1,1):
+            for x in (73.42,87.26,100.1,111.63):
+                house(t.at(x*side,20.37*sign,0,0 if sign>0 else 180),
+                      11.743 if x<110 else 8.201,8.794,8.213+(int(x)%2)*3.763,
+                      int(x)+sign+side*3,rear=False)
+            # Water is a shallow runnel bound by two upstands. Two bridges
+            # leave unbroken paths from the workshop to the residential quay.
+            a=t.at(93.36*side,9.781*sign)
+            a.b(0,0,.024,23.36,2.594,.087,city.WATER)
+            for j in (-1,1):
+                a.b(0,j*1.321,.328,23.714,.378,.656,city.STONE,hard=True)
+                a.b(0,j*1.321,.713,23.811,.518,.127,city.IVORY)
+                a.b(j*11.762,0,.343,.411,2.59,.686,city.STONE,hard=True)
+            for x in (83.31,88.43,99.91,103.38):
+                city.potted(t.at(x*side,sign*16.713),city.ROOF)
+            city.laundry(t.at(92*side,18.4*sign,7.522),19.81,True)
+            for x in (82.095,101.905):
+                t.b(side*x,18.4*sign,3.812,.231,.23,7.624,city.BEAM,hard=True)
+            for x in (72.9,112.31):
+                city.cypress(t.at(side*x,sign*10.938),7.51)
+        city.lamppost(t.at(81*side,-4.22),city.TEAL)
+        city.lamppost(t.at(81*side,4.22),city.RED)
+
+
+def commons(t):
+    for side in (-1,1):
+        for j,x in enumerate((30.93,44.36,56.73)):
+            house(t.at(x*side,-13.82,0,180),11.641,10.176,8.26+3.74*(j%2),
+                  18+j+side,side_windows=True)
+        house(t.at(47.4*side,-32.96),12.91,7.117,8.414,8+side)
+        city.fountain(t.at(50*side,-1))
+        city.market(t.at(33.61*side,-29.55,0,180),city.TEAL,1)
+        city.market(t.at(56.424*side,-4.586),city.RED,0)
+        city.handcart(t.at(40.1*side,5.61,0,side*15),city.TEAL)
+        city.laundry(t.at(42.36*side,-13.79,6.96),13.714,True)
+        for x in (22,36.43,48.66,60.28):
+            city.cypress(t.at(side*x,-30.316),5.42+2.017*cos(x))
+
+
+def build(t):
+    borders(t)
+    south(t)
+    canals(t)
+    commons(t)

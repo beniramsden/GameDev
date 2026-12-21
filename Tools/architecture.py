@@ -6,6 +6,7 @@ A single column, arch, canopy, urn or shrub is a single indexed mesh.
 """
 from math import pi, sin, cos, sqrt, hypot, atan2, radians, degrees
 from random import Random
+import botany
 
 TAU = 2*pi
 WHITE = '#ffffff'
@@ -386,114 +387,16 @@ def balcony(t,w):
     t.b(0,-1.037,.89,w,.291,.169,'faefd5')
 
 
-def _leafy(f,seed=1,flowers=False,count=50):
-    """Broadleaf spray. Overlapping leaf fans break up the shrub silhouette."""
-    rng=Random(seed)
-    for k in range(3):
-        f.lathe([(.11,-.163,'#183e20'),(.238,-.099,'#355529'),(.27,.041,'#507538'),
-                 (.199,.164,'#628344'),(.042,.229,'#7b9a4a')],6,False,
-                 (.15*cos(k*TAU/3),.15*sin(k*TAU/3),-.03))
-    for i in range(count):
-        a=rng.random()*TAU
-        h=rng.uniform(-.63,.86)
-        dr=sqrt(1-h*h)
-        r=rng.uniform(.325,.521)
-        x,y,z=.8*r*dr*cos(a),.8*r*dr*sin(a),h*.31
-        u,v=.079*sin(a),-.079*cos(a)
-        tip=(x+.146*cos(a)*dr,y+.146*sin(a)*dr,z+.13*h)
-        col=rng.choice(('#839657','#71833d','#536e35','#809943','#9dae65'))
-        if flowers and i%4==0:
-            col=rng.choice(('#e85461','#febb5c','#ea6685','#dc324d'))
-            tip=(tip[0],tip[1],tip[2]+.112)
-        mid=(x,y,z+.054)
-        pts=[(x-.114*cos(a),y-.114*sin(a),z),(x+u,y+v,z),tip,(x-u,y-v,z)]
-        ids=f.loop(pts+[mid],col)
-        for j in range(4):
-            f.i.append((ids[j],ids[(j+1)%4],ids[4]))
-
-
-def _olive(f):
-    rng=Random(77)
-    f.branch((0,0,0),(-.11,.07,.967),.215,.193,'#66472d',9)
-    f.branch((-.11,.07,.95),(.062,0,1.91),.194,.163,'#674329',8)
-    for i in range(7):
-        a=i*2.4
-        u,v=cos(a),sin(a)
-        h=2.73+.46*sin(a*2.7)
-        f.branch((.04,0,1.74),(.68*u,.68*v,h-.317),.114,.076,'#674926',6)
-        for j in (-1,1):
-            d=u+j*v*.341
-            e=v-j*u*.341
-            f.branch((.68*u,.68*v,h-.317),(d*1.35,e*1.35,h+.377),.078,.03,'#745132',5)
-            f.lathe([(.25,-.33,'#35502c'),(.81,.13,'#4a6933'),(.776,.627,'#5b7735'),
-                     (.6,.889,'#799442'),(.092,1.04,'#8ca958')],7,False,
-                    (d*1.109,e*1.109,h+.159))
-            for k in range(28):
-                angle=rng.uniform(-1.91,1.91)+a
-                q=rng.uniform(-.841,1.038)
-                r=.84*sqrt(max(0,1-q*q*.81))
-                x=d*1.109+r*cos(angle)
-                y=e*1.109+r*sin(angle)
-                z=h+.546+.681*q
-                col=rng.choice(('#889e48','#7d923d','#638237','#608437','#5d7a35'))
-                if q<0:
-                    col=rng.choice(('#517438','#53733a','#344c28'))
-                if k==0:
-                    f.lathe([(.061,-.11,'#d88e1c'),(.105,0,'#e7a211'),(.055,.091,'#fbcf3a')],5,False,(x,y,z))
-                va=.137*sin(angle)
-                vb=-.137*cos(angle)
-                center=((x+.092*cos(angle)),(y+.092*sin(angle)),z+.08)
-                pts=[(x+va,y+vb,z-.129),(x+.18*cos(angle),y+.18*sin(angle),z+.02),
-                     (x-va,y-vb,z+.061),(x-.064*cos(angle),y-.064*sin(angle),z+.147)]
-                ids=f.loop(pts+[center],col)
-                for m in range(4):
-                    f.i.append((ids[m],ids[(m+1)%4],ids[4]))
-
-
 def olive(t):
-    place(t,'leaf_olive',_olive,0,0,0,1,1,1,'ffffff')
-    for i in range(13):
-        v=t.at(0,0,0,i*137.5)
-        v.e(1.798,.155*sin(i),3.021+.541*sin(i*2.7),.184,.181,.197,'fbb22f')
-
-
-def _cypress(f):
-    rng=Random(113)
-    points=[]
-    for i in range(15):
-        a=i/14
-        z=.142+.859*a
-        radius=.006+.09*(sin(pi*(a**.66))**.54)
-        ring=[]
-        for j in range(10):
-            b=j*TAU/10
-            r=radius*rng.uniform(.783,1.16)
-            ring.append((r*cos(b)+.016*a**2,r*sin(b),z+rng.uniform(-.034,.034)*(1-a)))
-        points.append(f.loop(ring,('#23492c','#315335','#365b34','#3c613d')[min(int(a*4),3)]))
-    f.loft(points)
-    for j in range(64):
-        a=j*2.398
-        h=rng.uniform(.051,.94)
-        radius=.005+.088*(sin(pi*h**.66)**.54)
-        r=radius*rng.uniform(.851,1.023)
-        x=r*cos(a)+.016*h**2
-        y=r*sin(a)
-        z=.147+h*.86
-        col=rng.choice(('#385c2a','#25452c','#487036','#345a2b','#2c5333'))
-        dx,dy=-sin(a)*.018,cos(a)*.018
-        pts=[(x+dx,y+dy,z-.039),(x-dx,y-dy,z-.04),(x*.798,y*.798,z+.038),
-             (x*1.091,y*1.092,z)]
-        ids=f.loop(pts,col)
-        f.i.extend([(ids[1],ids[0],ids[3]),(ids[3],ids[0],ids[2]),(ids[1],ids[3],ids[2])])
+    botany.olive(t.s,t.x,t.y,4.66,t.z)
 
 
 def cypress(t,h):
-    place(t,'leaf_cypress',_cypress,0,0,0,h,h,h,'ffffff',a=(t.x*28+t.y*17)%360)
+    botany.cypress(t.s,t.x,t.y,h,t.z)
 
 
 def foliage(t,x,y,z,w,d,h,a=0,flowers=False):
-    place(t,'leaf_spray'+str(int(flowers)),lambda f:_leafy(f,17,flowers,41),
-          x,y,z,w,d,h,'ffffff',a=a)
+    botany.foliage(t.s,*t.p(x,y,z),w,d,h,t.a+a,flowers)
 
 
 def _ivy(f):

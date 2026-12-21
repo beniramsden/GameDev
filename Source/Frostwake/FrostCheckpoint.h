@@ -12,8 +12,8 @@ inline bool copyFinished(int* dest, const int* source, int seed)
 {
     const int done = source[0], cars = source[6];
     if (seed < 1 || seed > 1000000 || done <= 0 || done > 4095) return false;
-    if (cars < 0 || cars > 3 || (cars && (done & Ready) != Ready)) return false;
-    if ((cars == 3) != ((done & Rescue) != 0)) return false;
+    // Migrate older saves only if every restored site was accessible.
+    if (!Campaign::validProgress(done,cars)) return false;
 
     int s[Size];
     Campaign::start(s, seed);
@@ -110,6 +110,7 @@ inline bool copyFinished(int* dest, const int* source, int seed)
         }
     }
     if (done & Rescue) { s[1] = 150; s[5] = 3; }
+    Campaign::refresh(s);
     for (int i = 0; i < Size; ++i) dest[i] = s[i];
     return true;
 }

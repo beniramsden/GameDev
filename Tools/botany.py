@@ -156,7 +156,7 @@ def _cypress_crown(m, far):
         radius = (.0018+.075*shoulder) * (1+.09*sin(4*a+9*h)+.08*cos(3*a-7*h))
         x,y,_ = _rad(a,depth*radius)
         return x+.017*h*h-.006*sin(h*6), y+.006*sin(h*11), .132+.861*h
-    steps, n = (10,10) if far else (17,15)
+    steps, n = (10,10) if far else (16,13)
     previous = None
     for j in range(steps+1):
         ring = []
@@ -172,7 +172,7 @@ def _cypress_crown(m, far):
         previous = ring
     # Each vertical spray is one contiguous fan of needles with forked tips.
     # A single outward face suffices as the inner surface meets the core.
-    for j in range(95 if far else 357):
+    for j in range(75 if far else 302):
         h = rng.uniform(.009,.949)
         a = j*PHI+rng.uniform(-.23,.23)
         vigor = (.81+.32*sin(h*pi)-.32*h)*rng.uniform(.74,1.15)
@@ -254,7 +254,7 @@ def _crown(m, blooming):
         m.clump(p,(.491,.447,.39),base,6)
     palette = ([(122,158,58),(107,139,61),(146,160,72),(96,136,61)] if blooming else
                [(116,151,89),(94,133,83),(136,162,109),(91,119,71),(154,167,114)])
-    count = 78 if blooming else 112
+    count = 68 if blooming else 95
     for i in range(count):
         a = PHI*i
         h = rng.uniform(-.77,.99)
@@ -265,7 +265,7 @@ def _crown(m, blooming):
         n = _rad(a,.746,h+.241)
         m.blade(start,end,_rad(a+pi*.5),n,rng.choice(palette),rng.uniform(.042,.089),.81+.24*h)
     if blooming:
-        for i in range(16):
+        for i in range(12):
             a = i*PHI
             h = rng.uniform(-.29,.96)
             center = _rad(a,rng.uniform(.646,.791)*sqrt(1-h*h),.12+h*.552)
@@ -300,7 +300,7 @@ def _bush(m):
     rng=m.random
     for i in range(3):
         m.clump(_rad(tau*i/3,.146,.026),(.231,.201,.198),(73,116,42),5)
-    for i in range(101):
+    for i in range(89):
         a = i*PHI
         h = rng.uniform(-.86,.98)
         z = .051+h*.18

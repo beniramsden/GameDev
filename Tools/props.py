@@ -3,6 +3,7 @@
 All distances are metres. Characters face local +X and cabinets face local -Y.
 Use the same narrow selection of stone, timber and metals as the town.
 """
+import crowd
 from people import characters as cast, passenger
 from math import atan2, cos, degrees, hypot, radians, sin
 
@@ -22,7 +23,7 @@ PEOPLE = (
     ('Porter Arno', -23, 23, '#416453', '#d98733', '#d69768', '#473738', -67),
     ('Surveyor Fen', 23, 23, TEAL, '#d19042', '#c07854', '#42342c', -120),
     ('Courier Pip', 5, 2, '#d7742d', RED, '#edaf83', '#7a462d', -144),
-    ('Engineer Vesa', -10, 36, BLUE, '#906047', '#8b5342', '#29262b', -49),
+    ('Engineer Vesa', -8.5, 36, BLUE, '#906047', '#8b5342', '#29262b', -49),
 )
 
 PIPES = (('Ember', -34.4, -91.9), ('Frost', -29.6, -91.9))
@@ -45,6 +46,7 @@ def build(s):
     dispatch(s)
     brakes(s)
     railway(s)
+    crowd.build(s)
     for i, (title, x, y, *_) in enumerate(PEOPLE, 1):
         s.hot(i, x, y, 1.45, title)
     for i, (title, x, y) in enumerate(PIPES, 10):

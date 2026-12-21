@@ -3,13 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {campaign} from '../Web/logic.js';
 import {aim, createSpace} from '../Web/space.js';
 
 const asset = async file => JSON.parse(await readFile(
     new URL('../Content/Data/'+file+'.json',import.meta.url), 'utf8'));
-const pitch = .5, width = 259, height = 231;
+const pitch = .5, width = 459, height = 359;
 const dx = [-pitch,pitch,0,0], dy = [0,0,-pitch,pitch];
-const index = (x,y) => Math.round((x+64.5)/pitch) + width*Math.round((y+57.5)/pitch);
+const index = (x,y) => Math.round((x+114.5)/pitch) + width*Math.round((y+121.5)/pitch);
 
 // Make an undirected graph. Every edge must be walkable both there and back,
 // using game movement in both directions. A cell with clear ground inside a
@@ -22,7 +23,7 @@ function walkGrid(space) {
         return Math.abs(p.x-x-vx)<1e-5 && Math.abs(p.y-y-vy)<1e-5;
     }
     for (let k=0;k<edges.length;k++) {
-        const x=(k%width)*pitch-64.5, y=Math.floor(k/width)*pitch-57.5;
+        const x=(k%width)*pitch-114.5, y=Math.floor(k/width)*pitch-121.5;
         if (!space.clear(x,y)) continue;
         for (const d of [1,3]) {
             const tx=x+dx[d],ty=y+dy[d];
@@ -55,9 +56,12 @@ function walkGrid(space) {
 test('Both spawns connect to every usable interaction and every timed relay', async t => {
     const targets=await asset('Targets');
     const space=createSpace(await asset('World'));
+    const logic=campaign(await readFile(new URL('../Web/rules.wasm',import.meta.url)));
+    for(const bits of [0,1,3,5,7,15,31]){
+    space.setGates(bits);
     const flood=walkGrid(space);
-    const steps=flood([index(-1,-40)]);
-    assert.ok(steps[index(1,-40)]>0,'Second spawn is disconnected');
+    const steps=flood([index(-1,-110)]);
+    assert.ok(steps[index(1,-110)]>0,'Second spawn is disconnected');
     const poses=new Map();
     for (const [id,cx,cy,,title] of targets) {
         const cells=[];
@@ -68,9 +72,17 @@ test('Both spawns connect to every usable interaction and every timed relay', as
             const yaw=Math.atan2(cy-y,cx-x);
             if (aim({x,y,yaw},targets)?.[0]===id) cells.push(k);
         }
+        const gate=logic.targetGate(id);
+        assert.ok(gate>=0);
+        if(gate && !(bits&gate)){
+            assert.equal(cells.length,0,'Reached locked '+title+' with gates '+bits);
+            continue;
+        }
         assert.ok(cells.length, 'No path from spawn to '+title+' ('+id+')');
         poses.set(id,cells);
     }
+    t.diagnostic('Gate mask '+bits+' opens '+poses.size+' interactions');
+    if(bits!==31) continue;
     // Verify room for two players on either side of the same exchange bench.
     assert.ok(poses.get(110).some(k=>poses.get(110).some(q=>
         Math.hypot((k%width-q%width)*pitch,(Math.floor(k/width)-Math.floor(q/width))*pitch)>2)));
@@ -87,6 +99,7 @@ test('Both spawns connect to every usable interaction and every timed relay', as
     }
     t.diagnostic(poses.size+' targets, '+steps.filter(v=>v>=0).length+
         ' reachable half-metre cells, longest relay route '+longest+' m');
+    }
 });
 
 const wall = (x,y,z,w,d,h,yaw=0) => ['box',x,y,z,w,d,h,'#ffffff',yaw,0,0,true,0,''];
@@ -120,9 +133,9 @@ test('Steps, headroom, pinched corners and bounds preserve a clear player capsul
         assert.ok(scene.clear(p.x,p.y) && p.x<=1.65501 && p.y<=-.34499);
     }
     scene.move(p,-140,-40);
-    assert.ok(scene.clear(p.x,p.y) && p.x===-64.66);
-    scene.move(p,0,-100);
-    assert.ok(scene.clear(p.x,p.y) && p.y===-57.66);
+    assert.ok(scene.clear(p.x,p.y) && p.x===-114.66);
+    scene.move(p,0,-140);
+    assert.ok(scene.clear(p.x,p.y) && p.y===-121.66);
     const old={...p};
     scene.move(p,NaN,1);
     scene.move(p,Infinity,2);

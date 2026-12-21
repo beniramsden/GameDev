@@ -1,6 +1,6 @@
 {
   "name": "frostwake",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Frostwake companion web build",
   "scripts": {
     "build": "node Tools/bundle.mjs",

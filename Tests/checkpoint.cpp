@@ -1,13 +1,12 @@
-// Build with c++ -std=c++17 -O2 Tests/checkpoint.cpp -o checkpoint.
-// Running with no arguments tests validation. Optional replay checks a
-// complete playthrough. With all five test executables in the same folder:
-// { ./rules --trace 42 | head -n -6; ./ice --trace 42; ./cargo --trace 42;
-//   ./flame --trace 42; ./rules --trace 42 | tail -6; } | ./checkpoint 42
+// c++ -std=c++17 -O2 Tests/checkpoint.cpp -o checkpoint
+// Run without arguments for gate and validation tests. The campaign Node
+// test also streams complete chapter-ordered CSV inputs for save replay.
 #include "../Source/Frostwake/FrostCheckpoint.h"
 #include <array>
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 
 namespace
 {
@@ -19,8 +18,8 @@ void validation()
     State source{}, output{};
     Frost::Campaign::start(source.data(),1);
     assert(!copyFinished(output.data(),source.data(),1));
-    source[0] = Frost::Survey;
-    source[7] = 3;
+    // A valid v0.1 save has no door word. Recompute it on import.
+    source[0] = Frost::Belfry;
     source[57] = 42;
     source[Frost::Flame::Countdown] = 9;
     source[Frost::Cargo::Hand] = -2;
@@ -28,18 +27,55 @@ void validation()
     source[121] = 5;
     source[25] = 3;
     assert(copyFinished(output.data(),source.data(),1));
-    assert(output[0] == Frost::Survey && output[7] == 3);
-    assert(output[41] == source[43] && output[42] == source[44]);
-    assert(!output[57] && !output[96] && !output[121] && !output[25]);
+    assert(output[0] == Frost::Belfry && !output[216]);
+    assert(!output[57] && !output[96] && !output[121] && output[25]==6);
     assert(!output[Frost::Flame::Countdown] && !output[Frost::Cargo::Hand]);
     const State saved = output;
     for (int invalid : {-1, 0, 1000001}) assert(!copyFinished(output.data(),source.data(),invalid));
-    for (int mask : {0, -1, 4096, int(Frost::Rescue), int(Frost::Yard), Frost::Cargo::Claims,
+    for (int mask : {0, -1, 4096, 64, 16, 8, 1024, 2048, int(Frost::Rescue), int(Frost::Yard), Frost::Cargo::Claims,
                      Frost::Flame::Cloister, int(Frost::Foundry)})
     {
         source[0] = mask;
         assert(!copyFinished(output.data(),source.data(),1));
         assert(saved == output);
+    }
+}
+
+void gates()
+{
+    namespace C = Frost::Campaign;
+    State s{};
+    C::start(s.data(),42);
+    const float xy[4] = {28.1f,-5.4f,30.f,5.4f};
+    const State start=s;
+    for (int id : {4,5,6,7,31,41,50,51,61,62,71,72,81,85,100,110,120,121,130,139,141,142})
+    {
+        // Door bits are derived even after a stale or forged refresh.
+        s[216]=31;
+        assert(*C::operate(s.data(),0,id,1,xy));
+        assert(s==start);
+    }
+    for (int i=0;i<40;++i) C::advance(s.data(),xy);
+    assert(s==start);
+    for (int mask=0;mask<4096;++mask)
+    {
+        const bool commons=(mask&3)==3;
+        const bool west=commons && (mask&80)==80;
+        const bool east=commons && (mask&144)==144;
+        const bool high=west && east && (mask&3072)==3072;
+        const bool finale=high && (mask&780)==780;
+        bool valid=(!(mask&208)||commons) && (!(mask&1024)||west) &&
+            (!(mask&2048)||east) && (!(mask&780)||high) && (!(mask&32)||finale);
+        s[0]=mask;
+        C::refresh(s.data());
+        assert(s[216]==int(commons)+2*int(west)+4*int(east)+8*int(high)+16*int(finale));
+        assert(C::validProgress(mask,mask&32 ? 3:0)==valid);
+        if (valid)
+        {
+            int ch=C::chapter(s.data());
+            assert(ch>=1 && ch<=6 && *C::chapterName(ch));
+            assert(std::char_traits<char>::length(C::story(ch))<=210);
+        }
     }
 }
 
@@ -55,7 +91,7 @@ void replay(int seed)
     while (std::fgets(line,sizeof(line),stdin))
     {
         int who=0,id=0,dir=0;
-        float xy[4] = {-1.f,-40.f,1.f,-40.f};
+        float xy[4] = {-1.f,-110.f,1.f,-110.f};
         const int fields = std::sscanf(line,"%d,%d,%d,%f,%f,%f,%f",&who,&id,&dir,
                                       xy,xy+1,xy+2,xy+3);
         assert(fields == 3 || fields == 7);
@@ -64,9 +100,12 @@ void replay(int seed)
         Frost::Campaign::advance(live.data(),xy);
         if (live[0] == mask && live[6] == cars) continue;
         State written{}, restored{};
+        int opened=live[216];
+        live[216]=0; // v0.1 saved geometry predates the gates
         assert(copyFinished(written.data(),live.data(),seed));
         assert(copyFinished(restored.data(),written.data(),seed));
         assert(written == restored);
+        assert(restored[216]==opened && !restored[90]);
         assert(restored[0] == live[0] && restored[6] == live[6]);
         assert(!restored[48] && !restored[57] && !restored[68]);
         assert(!restored[96] && !restored[97] && !restored[121] && !restored[122]);
@@ -87,6 +126,7 @@ void replay(int seed)
 int main(int argc,char** argv)
 {
     validation();
+    gates();
     if (argc == 2) replay(std::atoi(argv[1]));
     std::puts("PASS host checkpoint");
 }

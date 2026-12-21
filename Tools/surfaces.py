@@ -45,7 +45,14 @@ def surface_color(color, node, link):
     )
     position = node(ue.MaterialExpressionWorldPosition, -1880, -75)
     normal = node(ue.MaterialExpressionPixelNormalWS, -1880, 150)
-    ports = {"TileMap":texture, "Gain":gain, "Period":period, "P":position, "N":normal}
+    ripple = node(
+        ue.MaterialExpressionScalarParameter, -1880, 390,
+        parameter_name="Ripple", default_value=0.0,
+    )
+    time = node(ue.MaterialExpressionTime, -1880, 550)
+    camera = node(ue.MaterialExpressionCameraVectorWS, -1880, 690)
+    ports = {"TileMap":texture, "Gain":gain, "Period":period, "P":position, "N":normal,
+             "Ripple":ripple, "WaveTime":time, "EyeRay":camera}
     fields = []
     for key in ports:
         field = ue.CustomInput()
@@ -62,6 +69,21 @@ float3 p = P / max(Period, 1.0);
 float3 a = abs(N);
 float2 uv = (a.z > 0.68) ? p.xy : float2(a.x > a.y ? p.y : p.x, -p.z);
 float3 tile = Texture2DSample(TileMap, TileMapSampler, uv).rgb;
+if (Ripple > 0.5) {
+    // Crossed swells on the canals, with a faster descending shimmer on
+    // the vertical streams of the courtyard fountain.
+    float2 q = (a.z > 0.65) ? P.xy * 0.01 : float2(P.x+P.y, P.z) * 0.01;
+    float t = WaveTime;
+    float u = sin(dot(q,float2(3.5,7.8)) + 1.76*t);
+    float v = sin(dot(q,float2(13.3,-2.7)) - 2.8*t + u);
+    float w = sin(dot(q,float2(-11.7,22.2)) + 4.5*t + v);
+    float3 tilt = normalize(N + float3(0.085*u + 0.049*w,0.074*v + 0.016*w,0.0));
+    float edge = pow(1.0 - saturate(dot(tilt,EyeRay)),3.5);
+    float sunDisk = saturate(dot(reflect(-EyeRay,tilt),normalize(float3(0.78,-0.68,0.39))));
+    float sparkle = pow(sunDisk,128.0);
+    return float3(0.59,0.84,0.94) * (0.92 + 0.11*u + 0.14*v + 0.07*w)
+        + float3(4.8,1.1,1.35)*edge + float3(13.0,1.75,1.1)*sparkle;
+}
 float grey = dot(tile, float3(0.28, 0.55, 0.17));
 float3 relief = lerp(grey.xxx, tile, 0.18) * Gain;
 return Gain > 0.0 ? clamp(0.16 + 0.84 * relief, 0.12, 1.95) : float3(1,1,1);

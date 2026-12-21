@@ -90,6 +90,9 @@ inline void releaseScopes(int* s) { s[7] = s[47] = s[48] = 0; }
 inline void releaseDispatch(int* s) { s[57] = s[58] = s[60] = 0; }
 inline int pulseLength(const int* s) { return 1+s[50]/2; }
 inline int valve(const int* s, int step) { return (s[82+s[50]] & (1 << step)) ? 1 : -1; }
+// 88 and 89 are the two evidence cursors. 90 is the submitted pair
+// mask, 91 the first signer's seat, and 92 a shared rejection notice.
+inline void clearCase(int* s) { s[90]=s[91]=s[92]=0; }
 inline void releaseBrakes(int* s) { s[5] = s[67] = s[68] = s[69] = 0; }
 
 enum Response
@@ -98,7 +101,8 @@ enum Response
     ClearMusic, FirstLow, NowHigh, SwapHand, Dissonance, StopRail,
     ShutterSet, NeedMate, Glare, Dropped, SendRunner, LineCold, WrongPost,
     NextPost, Safety, BrakeSet, TooTight, CarHeld, WrongFeed, PulseLive, LostPressure,
-    MaraTip, IvaTip, SolTip, ArnoTip, FenTip, PipTip, VesaTip
+    MaraTip, IvaTip, SolTip, ArnoTip, FenTip, PipTip, VesaTip,
+    Filed, Disputed, Proven, Retracted
 };
 } // namespace Detail
 
@@ -195,6 +199,7 @@ inline void leave(int* s, int slot)
     if (!(s[0] & Survey)) Detail::releaseScopes(s);
     Detail::releaseDispatch(s);
     if (!(s[0] & Rescue)) Detail::releaseBrakes(s);
+    if (s[90]!=3) Detail::clearCase(s);
 }
 
 inline int act(int* s, int slot, int id, int dir)
@@ -300,6 +305,31 @@ inline int act(int* s, int slot, int id, int dir)
         if (s[0] & Rescue) return Locked;
         if ((s[0] & Ready) != Ready) return Safety;
         const int bit = 1 << (id-61);
+        // Both wardens must put a matching pair of records before the
+        // watch. A failed brake pull never erases an accepted allegation.
+        if (s[90] != 3)
+        {
+            const int cursor = 88 + id-61;
+            if (dir < 0)
+            {
+                if (s[90]==bit) clearCase(s);
+                s[92]=0;
+                s[cursor]=(s[cursor]+1)%6;
+                return Quiet;
+            }
+            if (!s[90]) { s[90]=bit; s[91]=hand; s[92]=0; return Filed; }
+            if (s[90]==bit) { clearCase(s); return Retracted; }
+            if (s[91]==hand) return NeedMate;
+            static constexpr int west[] = {2,5,1}, east[] = {4,1,3};
+            clearCase(s);
+            if (s[88]!=west[s[6]] || s[89]!=east[s[6]])
+            {
+                s[92]=1;
+                return Disputed;
+            }
+            s[90]=3;
+            return Proven;
+        }
         if (!s[5] || s[5] == bit)
         {
             s[5] = bit; s[67] = hand; s[68] = 60; s[69] = dir;
@@ -310,6 +340,7 @@ inline int act(int* s, int slot, int id, int dir)
         const bool safe = dir == s[id+car*2] && s[69] == s[123-id+car*2];
         releaseBrakes(s);
         if (!safe) return TooTight;
+        clearCase(s);
         if (++s[6] != 3) return CarHeld;
         s[5] = 3;
         s[0] |= Rescue;
@@ -329,7 +360,7 @@ inline const char* feedback(int result)
         case BalanceOn: return "The load lifts clear of the ravine.";
         case SightOn: return "Signal found. The pass lights up.";
         case LineOn: return "All six water lines feed the lift.";
-        case Home: return "Brakes caught. All three cars are coming home.";
+        case Home: return "The watch arrests Ohnepixel. All three cars return.";
         case ClearMusic: return "Bells reset. Begin with a low note.";
         case FirstLow: return "Strike a low bell first (1 or 2).";
         case NowHigh: return "Waiting for a high reply (3 or 4).";
@@ -347,17 +378,21 @@ inline const char* feedback(int result)
         case Safety: return "Restore all eleven systems first.";
         case BrakeSet: return "Brake held. Your partner has 6 seconds.";
         case TooTight: return "Load slipped. Read each other's gauges aloud.";
-        case CarHeld: return "Car secured. Read the next load.";
+        case CarHeld: return "Car secured. Answer the next denial.";
         case WrongFeed: return "Wrong feed. Ask the runner for the inlet number.";
         case PulseLive: return "Valve already open. Call the strokes in order.";
         case LostPressure: return "Pressure lost. Ask dispatch to send again.";
-        case MaraTip: return "Work in any order. Talk to each keeper for help.";
+        case Filed: return "Filed. Your partner must supply the other record.";
+        case Retracted: return "Record withdrawn.";
+        case Disputed: return "The watch needs a matching pair. Try again.";
+        case Proven: return "The watch accepts your proof. Take the brakes!";
+        case MaraTip: return "Foundry west, Belfry east. Both open Southgate.";
         case IvaTip: return "Follow the hot pipe. No loop can heat the drums.";
         case SolTip: return "A rise of 1 means 2 to 3. A rise of 3 means 1 to 4.";
         case ArnoTip: return "Move 2 t right and 5 t left: same chain, 3 less pull.";
         case FenTip: return "Keep a list. Red-Blue-Gold pairs with Gold-Blue-Red.";
         case PipTip: return "The runner reads the inlet. Dispatch reads strokes.";
-        case VesaTip: return "Say the order you see. Follow the order you hear.";
+        case VesaTip: return "Match the teeth, missing tolls and private seal.";
         default: return "";
     }
 }
@@ -393,19 +428,19 @@ inline const char* keeper(int id, int done)
         case 1:
             if (done & Rescue)
                 return "Nico always comes home for the spring fair.\n"
-                       "Even with the Duke's men at the gate.";
+                       "His testimony cost Ohnepixel his crown.";
             if ((done & Ready) == Ready)
                 return "All eleven lamps are green. Hurry north.\n"
                        "Vesa needs a hand on each brake.";
-            return "An avalanche stranded three cars above us.\n"
-                   "The ledger says twenty-six. I count one more.\n"
-                   "My Nico went up the pass and never came back.\n"
-                   "Restore eleven systems, then the north brakes.\n"
+            return "Duke Ohnepixel locked us in after the slide.\n"
+                   "Three cars stranded. My Nico is missing.\n"
+                   "My rescue order bears the guild's white rose.\n"
+                   "Wake the Foundry and the Belfry to open up.\n"
                    "E   Ask where to start";
         case 2:
             if (done & Foundry)
                 return "Hear it? Even the oil is moving again.\n"
-                       "Nico borrowed my good wrench this morning.";
+                       "Those five grooves on the pin look deliberate.";
             speech = "The return line burst. I cut nine good pieces.\n"
                      "Heat every fitting from the upper left feed\n"
                      "to the lower right drain. No loops, no leaks.\n"
@@ -414,7 +449,7 @@ inline const char* keeper(int id, int done)
         case 3:
             if (done & Belfry)
                 return "They flashed their lanterns back. All three!\n"
-                       "The third used Nico's funny little flourish.";
+                       "Nico knocks like that. He's still alive.";
             speech = "One call per car. Three low and high pairs.\n"
                      "One of you plays lows, the other replies.\n"
                      "Read the marks on BOTH halves of the rack.\n"
@@ -423,7 +458,7 @@ inline const char* keeper(int id, int done)
         case 4:
             if (done & Yard)
                 return "The deck just rose a finger's breadth.\n"
-                       "One extra rider can make all the difference.";
+                       "I counted 55 crowns. The receipts show 90!";
             speech = "The load slipped downhill. Right is positive.\n"
                      "Your gauges are different. One reads chain,\n"
                      "one reads pull. Call out BOTH targets.\n"
@@ -450,9 +485,9 @@ inline const char* keeper(int id, int done)
         case 7:
             if (done & Rescue)
                 return "He climbed aboard to save the third car.\n"
-                       "Tell the Duke we found his order too late.";
-            speech = "Each brake reads the OTHER cable's tension.\n"
-                     "Call your reading and obey your partner's.\n"
+                       "We took the Duke alive. Nico can testify.";
+            speech = "Expose each lie with two matching records.\n"
+                     "Then read the OTHER cable to your partner.\n"
                      "Haul in slack. Ease a tight cable.\n"
                      "Catch each car with both brakes within 6 s.";
             break;
@@ -469,8 +504,8 @@ inline const char* objective(const int* s)
                "of the court and speak to Engineer Vesa.";
     return "Bring three stranded cars back to Vespera.\n"
            "Restore eleven systems across the town.\n"
-           "Start anywhere. Ask the keepers for clues.\n"
-           "When every system is ready, meet at the\n"
+           "Begin at the Southgate Foundry and Belfry.\n"
+           "Keep every record. Expose the Duke at the\n"
            "north brakes to bring the cars down.";
 }
 
@@ -593,8 +628,45 @@ inline void brakes(Card& out, const int* s, int id)
         if ((s[0] & 4032) != 4032) out.add("\nOther workshops around the town. Check map.");
         return;
     }
+    if (s[90]!=3)
+    {
+        static constexpr const char* claims[] = {
+            "Ohnepixel: The slide broke the brake pin.",
+            "Ohnepixel: Every toll coin reached the till.",
+            "Ohnepixel: I never ordered car three cut."
+        };
+        static constexpr const char* goals[] = {
+            "Match the fresh cut to the Duke's tool.",
+            "Match the missing tolls to his deposit.",
+            "Match the cut order to his personal seal."
+        };
+        static constexpr const char* papers[2][6] = {
+            {"Canal fund / 60 raised, 40 left.",
+             "Claims / Cut car III. Black sun, split ray.",
+             "Foundry / Fresh brake cut. Five grooves.",
+             "Millpond / Spare pin. Three rusty cuts.",
+             "Mara / Rescue all three. White rose seal.",
+             "Ballast / 90 tolls due. 55 in the till."},
+            {"Line / The guild uses a white rose.",
+             "Glass / 35 toll crowns in the Duke's vault.",
+             "Mirror / Miller's saw. Three rusty teeth.",
+             "Lookout / Duke's ring. Black sun, split ray.",
+             "Slip / Duke's saw. Brass in five teeth.",
+             "Belfry / Choir paid 20 from canal fund."}
+        };
+        const int side=id-61, index=s[88+side];
+        const bool filed=s[90]==(1<<side);
+        out.add(claims[s[6]]).add("\n").add(goals[s[6]]).add("\n")
+           .add(papers[side][index]).add("\n")
+           .number(index+1).add("/6    ")
+           .add(filed ? "Filed. Waiting for partner." :
+                s[90] ? "Partner filed. Add yours." :
+                s[92] ? "Rejected. Compare both records." : "Read your record aloud.")
+           .add("\nQ   Next record     E   ").add(filed?"Withdraw":"File record");
+        return;
+    }
     const int other = 123-id;
-    out.add("Car ").number(s[6]+1).add("/3    ").add(id == 61 ? "EAST" : "WEST")
+    out.add("Proven! Car ").number(s[6]+1).add("/3    ").add(id == 61 ? "EAST" : "WEST")
        .add(" cable: ").add(s[other+s[6]*2] > 0 ? "SLACK" : "TIGHT")
        .add("\nCall this reading to your partner.\n")
        .add("Act on the reading THEY give you.\n");
@@ -614,11 +686,11 @@ inline const char* describe(const int* s, int slot, int id)
     buffer[0] = 0;
     if (id == -1) return objective(s);
     if (id == -2)
-        return "Twenty-six names. Twenty-seven voices.\n"
-               "Nico steps from the car the Duke abandoned.\n"
-               "Mara sets down the ledger and runs.\n"
-               "Above the market, three bells answer the\n"
-               "first birds of spring.";
+        return "You proved Ohnepixel cut the brake pin.\n"
+               "His stolen tolls paid for the guards who\n"
+               "now take his crown. Nico opens the car door.\n"
+               "Mara counts twenty-seven voices. Her son\n"
+               "is the last to answer.";
     if (id >= 1 && id <= 7)
     {
         out.add(keeper(id,s[0]));

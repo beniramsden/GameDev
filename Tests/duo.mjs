@@ -171,11 +171,11 @@ test('Two wardens restore the Belfry over real session transports', {timeout:120
         // Test out-of-reach input and a stale position arriving from the guest.
         assert.match(await guest.evaluate(()=>{sesh.use(1);return notices.at(-1)}),/closer/i);
         await guest.evaluate(()=>{
-            Object.assign(sesh.me,{x:36,y:-20.5});
+            Object.assign(sesh.me,{x:36,y:-90.5});
             focusBell(24);
             sesh.use(1);
         });
-        await guest.waitForFunction(()=>sesh.me.x===1&&sesh.me.y===-40);
+        await guest.waitForFunction(()=>sesh.me.x===1&&sesh.me.y===-110);
         assert.equal(await host.evaluate(()=>sounds.length),0);
 
         const distances=await Promise.all([host,guest].map(p=>p.evaluate(()=>approach())));

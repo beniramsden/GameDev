@@ -5,7 +5,7 @@ import { Peer } from 'peerjs';
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const randomID = n => Array.from(crypto.getRandomValues(new Uint8Array(n)),
     byte => alphabet[byte & 31]).join('');
-const protocol = 'frostwake-v1';
+const protocol = 'frostwake-v2';
 const full = 'Both wardens are already here. Ask the host for another code.';
 const missing = 'No host found. Check the code and make sure both players chose the same connection mode.';
 const unreachable = 'Online connection failed. Check your Internet connection or try LAN / VPN.';

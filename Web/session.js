@@ -1,21 +1,21 @@
 import {aim} from './space.js';
 import {connect} from './net.js';
-const avatar = slot=>({x:slot?1:-1,y:-40,z:0,yaw:Math.PI/2,pitch:.075,slot,moving:false,action:0});
+const avatar = slot=>({x:slot?1:-1,y:-110,z:0,yaw:Math.PI/2,pitch:.075,slot,moving:false,action:0});
 const pose=p=>[p.x,p.y,p.yaw,p.pitch,Number(p.moving),p.action];
 const idFor='frostwake.save.v2';
 function valid(words,size){
   return Array.isArray(words)&&words.length===size&&words.every(v=>v===(v|0))&&
     words[0]>=0 && words[0]<=4095 && words[1]>=0 && words[1]<=150;
 }
-export function readSave(size){
+export function readSave(size,check=()=>true){
   try{
     const s=JSON.parse(localStorage.getItem(idFor));
-    if(valid(s,size)&&s[0]&&!(s[0]&32))return s;
+    if(valid(s,size)&&check(s[0],s[6])&&s[0]&&!(s[0]&32))return s;
   }catch{}
   return null;
 }
 function unpack(p,a){
-  if(!Array.isArray(a)||a.length!==6||!a.every(Number.isFinite)||Math.abs(a[0])>65||Math.abs(a[1])>58) return false;
+  if(!Array.isArray(a)||a.length!==6||!a.every(Number.isFinite)||Math.abs(a[0])>115||a[1]<-122||a[1]>58) return false;
   Object.assign(p,{x:a[0],y:a[1],yaw:a[2]%(2*Math.PI),pitch:Math.max(-1.5,Math.min(1.5,a[3])),moving:a[4]===1,action:Math.max(0,Math.min(1,a[5]))});
   return true;
 }
@@ -28,6 +28,7 @@ export function startSession({logic,space,targets,mode,code,save,onStatus,report
   const msg=(...fields)=>net?.send(fields);
   function place(){logic.place(people[0].x,people[0].y,people[1].x,people[1].y)}
   function snap(){
+    space.setGates(state[216]);
     if(host&&connected&&!solo) msg('world',Array.from(state),pose(people[0]));
   }
   function checkpoint(){
@@ -62,7 +63,7 @@ export function startSession({logic,space,targets,mode,code,save,onStatus,report
   function receive(packet){
     if(!connected||!Array.isArray(packet))return;
     const [kind,a,b,c]=packet;
-    if(kind==='mark'&&Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a)<70&&Math.abs(b)<62){
+    if(kind==='mark'&&Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a)<119&&b>-126&&b<62){
       signal={x:a,y:b,until:now()+10}; report('Your partner marked a location.');return;
     }
     if(host){
@@ -80,14 +81,16 @@ export function startSession({logic,space,targets,mode,code,save,onStatus,report
       Object.assign(p,proposed);
       if(kind==='act'&&t-lastAct>48&&Number.isInteger(b)&&(c===1||c===-1)){lastAct=t;apply(1,b,c)}
     }else if(kind==='world'&&valid(a,state.length)&&unpack(people[0],b)){
-      state.set(a);
+      if(!logic.validProgress(a[0],a[6]))return;
+      state.set(a);logic.refresh();space.setGates(state[216]);
     }else if(kind==='fix'){unpack(people[1],a)}
     else if(kind==='feedback'&&typeof a==='string'){report(a.slice(0,271))}
   }
   logic.start(crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff);
-  if(save){
+  if(valid(save,state.length)&&logic.validProgress(save[0],save[6])){
     state.set(save);logic.leave(0);logic.leave(1);saved=state[0];savedCars=state[6];
   }
+  logic.refresh();space.setGates(state[216]);
   if(solo)queueMicrotask(()=>status('connected','Switch wardens with V.'));
   else net=connect({mode,code,onStatus:status,onMessage:receive});
   return {

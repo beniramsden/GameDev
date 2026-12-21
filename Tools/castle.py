@@ -160,7 +160,7 @@ def paving(t,radius,accent=ORE,raised=.036):
 
 def ground(t):
     rng = Random(800)
-    t.b(0,0,-1.5,137,124,3,FLAG,hard=True)
+    t.b(0,0,-1.5,130.48,116,3,FLAG,hard=True)
     # Parcels of bare earth, wagon tracks and the broad central processional way.
     for x in (-32,32):
         road(t,(x,-40),(x,44),6,rng,marks=.93)
@@ -176,11 +176,10 @@ def ground(t):
         road(t,(i*7,37),(i*30,20),3.9,rng,h=.015)
     road(t,(0,-58),(0,49),9.15,rng,marks=1.03,color=PATH,h=.019)
     paving(t,16,ORE)
-    for i in (-1,1):
-        paving(t.at(-32,20*i),7.9,RED)
-        paving(t.at(32,20*i),7.9,TEAL)
+    paving(t.at(-32,20),7.9,RED)
+    paving(t.at(32,20),7.9,TEAL)
     for side in (-1,1):
-        for x,y in ((50,0),(19,32),(32,0)):
+        for x,y in ((19,32),(32,0)):
             u=t.at(side*x,y)
             # Narrow tile border around the newer relief stations.
             u.b(0,0,.004,14.64,14.64,.041,ASHLAR)
@@ -612,7 +611,6 @@ def palazzo(t):
 
 
 def cypress(t,h,hard=True,detail=0):
-    t.c(0,0,h*.22,.056*h,.056*h,.44*h,BEAM)
     if hard:
         t.b(0,0,.48,h*.043,h*.043,.96,BEAM,hard=True)
     art.cypress(t,h)
@@ -701,7 +699,6 @@ def market_ward(t):
         laundry(t.at(side*31.52,-38.66,7.85,-59*side),10.5)
         for j in range(3):
             cypress(t.at((29.54+j*3.19)*side,-38.63),7.2+j*1.81,True,6)
-    villa(t.at(0,-51.72,0,180),10.84,6.21,12.47,CREAM,FIR,1)
     # A portico links the inns above the southern street.
     laundry(t.at(0,-43.5,10.51),32.89,True)
     for x in (-46,46):
@@ -931,29 +928,11 @@ def outskirts(t):
     """Low, walkable parapets overlook vineyards and the lower town."""
     rng=Random(612)
     for side in (-1,1):
-        railing(t.at(side*65.25,0,0,-90*side),116.9)
-        # Open sight lines on the eastern and western terraces, with houses
-        # between. All windows overlook the plaza, and roofs are out of bounds.
-        for j,y in enumerate((-48,-34,-18,16,29,48)):
-            v=t.at(side*65.36,y,0,-90*side)
-            villa(v,11.81,8.34,8.64+(j%3)*3.17,STUCCO[(j+side)%6],
-                  FIR if j%2 else TEAL,0)
-        for j in range(9):
-            x=side*rng.uniform(78,88)
-            y=-58+j*14.1
-            silhouette(t.at(x,y,-8,-90*side),12.44,11.08,
-                       rng.uniform(12,27),rng.choice(STUCCO))
-        for j in range(13):
-            cypress(t.at(62.08*side,-54+j*8.85),rng.uniform(5.42,10.26),True)
+        for y in (-48,46):
+            villa(t.at(side*65.36,y,0,-90*side),11.81,8.34,11.91,PEACH,FIR,0)
         for x in range(3):
             cypress(t.at(side*(56.12+x*2.41),53.57),rng.uniform(7.66,12.35),True,7)
-        for j in range(4):
-            x=(22.7+j*11.8)*side
-            v=t.at(x,-63.31,-.41,180)
-            silhouette(v,11.46,9.79,rng.uniform(11,18),rng.choice(STUCCO))
         aqueduct(t.at(72*side,83,1,9*side),5,16.38)
-    railing(t.at(0,-58.25,0,180),130.35)
-    railing(t.at(0,58.25),130.35)
     # Far-side station. The moving carriers ride in at 14.4 m above datum.
     t.b(0,133,-24.62,52.24,27.25,66.12,STONE)
     t.b(0,128,8.49,19.86,20.03,1.02,WOOD)
@@ -977,7 +956,7 @@ def outskirts(t):
     # far backdrop with a terrain mesh and atmospheric perspective.
     for j in range(24):
         a=15*j
-        r=t.at(0,0,0,a).at(0,rng.uniform(192,222),-40)
+        r=t.at(0,0,0,a).at(0,rng.uniform(266,313),-40)
         h=rng.uniform(135,206)
         r.e(0,0,0,187,122,h,GRASS,a=rng.uniform(-16,16),p=rng.uniform(-19,19))
         r.e(35,17,0,143,116,h*.847,OLIVE,p=rng.uniform(-19,19))
@@ -1085,11 +1064,10 @@ def build(s):
     t=Bay(s)
     ground(t)
     palazzo(t)
-    smithy(t)
     market_ward(t)
-    basilica(t)
     winery(t)
     garden(t)
     outskirts(t)
     arcade_square(t)
-    via_del_sole(t)
+    import districts
+    districts.build(t)

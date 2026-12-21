@@ -146,3 +146,71 @@ def duke(s):
         # Match the tilt of the mask. The wearer is deliberately anonymous.
         s.mesh('humanCoronet',0,y-.049,z+1.91,1.1,1.1,1.127,yaw=-94,pitch=13,tag=tag)
     s.mesh('humanCoronet',0,43,.112,1.23,1.23,1.23,yaw=21,pitch=-24,tag='B0:32')
+
+
+def basket(m):
+    # Reed basket with a bent handle and individual citrus fruit.
+    x,y=.187,.314
+    m.loft([(.441,.103,.099,x,y),(.453,.113,.107,x,y),(.6,.148,.131,x,y),
+            (.62,.146,.132,x,y)],'#9e532d',14)
+    for z,r in ((.451,.11),(.54,.131),(.599,.148),(.618,.15)):
+        m.loft([(z,r,r*.92,x,y),(z+.009,r+.006,r*.92+.006,x,y)],'#dca465',14)
+    m.sweep(bez((x-.14,y,.61),(x,y,.946),(x+.14,y,.61),10),.011,
+            LEATHER,6,ref=(0,1,0))
+    for k in range(6):
+        a=k*tau/6
+        m.gem((x+.086*cos(a),y+.075*sin(a),.629),(.043,.044,.043),
+              '#da4925' if k%3 else '#efa633',7,4)
+    m.gem((x,y,.644),(.046,.046,.049),'#faa635',7,4)
+
+
+def street_rig(s,who,colors):
+    coat,accent,skin,hair=colors
+    name=f'humanWalk{who}'
+    body=Sculpture(1)
+    costume(body,who,coat,accent,skin)
+    body.q=0
+    portrait(body,who,skin,hair,accent)
+    headdress(body,who,coat,accent,hair)
+    for side,a,b in ((1,'l','a'),(-1,'r','b')):
+        part=Sculpture(0)
+        leg(part,who,side,coat,accent)
+        define(s,name+a,part)
+        part=Sculpture(0)
+        arm(part,who,side,coat,accent,skin)
+        if side==1 and who==0:
+            basket(part)
+        define(s,name+b,part)
+    define(s,name,body)
+
+
+# x, y, heading, travel radius. Opposing lanes have different phase offsets.
+ROUTES=(
+    (-1.53,-101,90,6),(2.77,-100,90,7),(-31,-77,0,7),(31,-77,0,7),
+    (-11,-91,90,6),(11,-91,90,6),(-17,-67,0,5),(17,-67,0,5),
+    (-3.6,-78,90,4),(3.6,-78,90,4),
+    (-8,-6,90,3),(8,-6,90,3),(-2,-28,90,7),(3,-25,90,6),
+    (-4,2,90,5),(-6,24,90,3),(5,24,90,3),
+    (-78,0,90,6),(78,0,90,6),(-95,-12,0,8),(95,-12,0,8),
+    (-95,13,0,7),(95,13,0,7),
+)
+
+
+def build(s):
+    duke(s)
+    rigs={
+        0:('#c34526','#f3c361','#d59b72','#8e572e'),
+        6:('#246b65','#cc8c3d','#b8754d','#412520'),
+        4:('#515090','#e79054','#e3b179','#6a3929'),
+    }
+    for who,colors in rigs.items():
+        street_rig(s,who,colors)
+    for i,(x,y,yaw,length) in enumerate(ROUTES):
+        who=(0,6,4)[i%3]
+        name=f'humanWalk{who}'
+        speed=(1.25,1.5,1.33,1.41)[i%4]
+        phase=round((i*7.267+1.77)%21,2)
+        shade=('#ffffff','#ffd8bb','#e2d7ff','#ffdbd7','#eef8dd')[(i//2)%5]
+        tag=f'walk:{length}:{yaw}:{speed}:{phase}'
+        for part in ('','l','r','a','b'):
+            s.mesh(name+part,x,y,.003,color=shade,yaw=yaw,tag=tag+(':'+part if part else ''))

@@ -7,6 +7,14 @@ extern "C"
 {
 int* words() { return run; }
 int wordCount() { return Frost::Size; }
+int chapter() { return C::chapter(run); }
+const char* chapterName(int ch) { return C::chapterName(ch); }
+const char* story(int ch) { return C::story(ch); }
+const char* closed(int gate) { return C::closed(gate); }
+int targetGate(int id) { return C::targetGate(id); }
+int required(int bit) { return C::required(bit); }
+int validProgress(int mask,int cars) { return C::validProgress(mask,cars); }
+void refreshGates() { C::refresh(run); }
 void begin(int seed) { C::start(run,seed); }
 void positions(float x, float y, float a, float b) { loc[0]=x;loc[1]=y;loc[2]=a;loc[3]=b; }
 void step() { C::advance(run,loc); }
