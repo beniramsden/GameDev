@@ -1,4 +1,5 @@
 import {Vector3} from 'three';
+import {initLanguage,translate} from './i18n.js';
 import {createView} from './view.js';
 import {createSound} from './music.js';
 import {createSpace,aim} from './space.js';
@@ -12,8 +13,9 @@ import targets from '../Content/Data/Targets.json';
 
 const $=id=>document.getElementById(id);
 const show=(id,on=true)=>{$(id).hidden=!on};
-const text=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t};
+const text=(id,t)=>{t=translate(t);if($(id).textContent!==t)$(id).textContent=t};
 const click=(id,fn)=>$(id).onclick=fn;
+initLanguage();
 const canvas=$('game'),logic=campaign(binary),{sites,state}=logic,space=createSpace(world);
 const noise=createSound(),keys=new Set();
 logic.start(42);
