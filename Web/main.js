@@ -18,7 +18,7 @@ const canvas=$('game'),logic=campaign(binary),{sites,state}=logic,space=createSp
 const noise=createSound(),keys=new Set();
 logic.start(42);
 let selected=0,view,session,phase='home',paused=false,mute=false,warning=0,
-    lastBits=0,serial=0,ended=false,bob=0,drag=false,screenTime=0,finished=false;
+    lastBits=0,serial=0,ended=false,bob=0,drag=false,screenTime=0;
 const now=()=>performance.now()/1000;
 const journal=createJournal(sites,targets,space.obstacles,n=>{selected=n});
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -43,12 +43,14 @@ function ui(mode){
   }
 }
 function leave(note=''){
-  session?.close();session=null;lastBits=0;serial=0;ended=false;finished=false;
+  session?.close();session=null;lastBits=0;serial=0;ended=false;paused=false;otherView=null;
   ui('home');text('error',note);
 }
 function start(mode,code='',save=null){
   noise.unlock();ui('busy');text('progress','Opening the watch…');text('error','');
   selected=0;screenTime=0;lastBits=save?.[0]||0;
+  if(save)selected=Math.max(0,sites.findIndex(d=>!(lastBits&d.bit)));
+  show('invite',!code&&mode!=='practice');
   session=startSession({logic,mode,space,targets,code,save,noise,report,onStatus(key,message){
     if(key==='error')return leave(message);
     if(key==='connecting'){text('progress',message);return}
@@ -59,6 +61,19 @@ function start(mode,code='',save=null){
     else report(message);
   }});
 }
+async function copyInvite(){
+  if(!session?.host||session.solo)return;
+  const {code,mode}=session;
+  const link=mode==='online'&&location.protocol==='https:'?location.origin+location.pathname+'#join='+code:code;
+  let message;
+  try{
+    await navigator.clipboard.writeText(link);
+    message=link===code?'Copied the room code':'Copied a link for your friend';
+  }catch{ message='Share code '+code; }
+  if(phase==='dialog')text('copyInvite',message);
+  else report(message,3);
+}
+click('copyInvite',copyInvite);
 function dialog(help=false,ending=false){
   paused=!!session;ui('dialog');
   text('eyebrow',ending?'The last crossing':help?'Watch handbook':'Frostwake');
@@ -74,7 +89,9 @@ function dialog(help=false,ending=false){
     if(help)para('For a local test choose Two tabs in both windows. LAN / VPN requires the included relay. Practice lets you control both players with V.');
     if(session?.host&&!session.solo)para('Repairs save automatically in this browser. A new expedition replaces the previous save at the first completed repair.');
   }
-  show('settings',!ending);show('quit',!!session);text('backToGame',ending?'Explore Vespera':session?'Return to town':'Close guide');
+  show('settings',!ending);show('quit',!!session);
+  show('copyInvite',!!session?.host&&!session.solo&&!ending);
+  text('copyInvite','Copy invitation');text('backToGame',ending?'Explore Vespera':session?'Return to town':'Close guide');
   text('quit',session?.host&&!session.solo?'End for both wardens':'Leave expedition');
 }
 function back(){
@@ -96,7 +113,7 @@ $('codeform').onsubmit=e=>{
   start($('mode').value,code);
 };
 document.querySelectorAll('.back').forEach(b=>b.onclick=()=>leave());
-if(location.protocol==='file:')$('mode').querySelector('[value=relay]').disabled=true;
+if(location.protocol==='file:'||location.hostname.endsWith('.github.io'))$('mode').querySelector('[value=relay]').disabled=true;
 addEventListener('keydown',e=>{
   const k=e.code;
   if(k==='Escape'){
@@ -114,6 +131,7 @@ addEventListener('keydown',e=>{
   if(k==='KeyQ')session.use(-1);
   if(k==='KeyF')session.ping();
   if(k==='KeyV')session.switch();
+  if(k==='KeyC')copyInvite();
   if(k==='KeyP')dialog();
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -182,7 +200,7 @@ function hud(t){
     hints[i](x,y,Math.max(1.25,z+.64),title,d<(id<8?10:5)&&d>1&&id!==target?.[0]);
   });
   $('hud').classList.toggle('aim',!!target);
-  let body=logic.card(who,target?.[0]||-3),title=target?.[4]||site.name;
+  let body=logic.card(who,target?.[0]||-3),title=target?.[4]||sites.find(d=>dist(me,d)<8)?.name||'The watch';
   if(!body&&!mask&&screenTime<18){
     title='The watch begins';
     body='Find Mara by the market. Face people or tools to inspect them.\nM   Choose a destination     E / Q   Interact';
@@ -192,13 +210,24 @@ function hud(t){
   show('report',warning>t);
 }
 let last=now(),nextDraw=0,otherView=null;
+// A background tab stops receiving animation frames in most browsers.
+// Keep authority and snapshots alive when the host opens Discord.
+setInterval(()=>{
+  if(session?.host&&!session.solo&&document.hidden){
+    const t=now();
+    session.me.moving=false;
+    session.advance(Math.min(1,t-last));
+    last=t;
+  }
+},100);
+
 function frame(){
-  const time=now(),dt=Math.min(.25,time-last);last=time;
+  const time=now(),dt=Math.min(.25,Math.max(0,time-last));last=time;
   if(session){
     move(Math.min(dt,.1));
     if(!(paused&&session.solo))session.advance(dt);
     const {who,people,ready,me,other}=session;
-    if(phase==='atlas')journal.update(people,who,ready);
+    if(phase==='atlas')journal.update(people,who,ready,state[0]);
     if(phase==='game')screenTime+=dt;
     if(ready){
       if(state[4]!==serial&&state[3]>=21&&state[3]<=24)noise.bell(state[3]);
@@ -233,6 +262,11 @@ function frame(){
 }
 try{
   view=createView(canvas,world,meshes);frame();show('loading',false);ui('home');
+  const invite=location.hash.match(/^#join=([A-HJ-NP-Z2-9]{6})$/i);
+  if(invite){
+    $('mode').value='online';ui('codeform');$('code').value=invite[1].toUpperCase();
+    if(location.protocol==='https:')history.replaceState(null,'',location.pathname+location.search);
+  }
 }catch(err){
   console.error(err);$('loading').textContent='Could not start the 3D view. Enable WebGL 2 and hardware acceleration in a current desktop browser.';
 }

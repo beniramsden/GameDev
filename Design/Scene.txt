@@ -1,12 +1,10 @@
-Frostwake | two last wardens rescuing 3 cable cars stranded in blizzard. UE 5.5 and browser share geometry and logic. 
-Coordinates right-handed meters x east y north z up, yaw around z from east toward north, rotation degrees order ZYX (Rz(yaw)*Ry(pitch)*Rx(roll) applied to column vectors). UE X=y Y=x Z=z. Ground TOP z=0. Player radius .34 height 1.82 eye 1.62, no jumping. Avoid narrow or snaggy collision. Keep all walkable floor z=0 except optional steps up to .15 high as NONcollision decoration. Running 6 m/s. World boundary solid +/-65 east/west +/-58 north/south. Player spawns (-1,-40) (+1,-40) facing north, entrance at south looking down avenue at spectacular vista through village & courtyard to huge central towering ornate cable railway gatehouse on northern wall with cables heading NORTH to remote peaks. Player can roam through all districts at all times.
-Python functions def build(s): in castle.py and props.py, call s.box(x,y,z,w,d,h,color,yaw=0,pitch=0,roll=0,solid=False,glow=0,tag='') centered primitive dimensions full width depth height, color hex string '#123456', glow float 0-3 emission intensity, solid=True means collision (ONLY upright yaw boxes, keep solid count <=500). s.cyl, s.cone, s.ball same API (axis Z, width=diameter), s.light(x,y,z,color,radius,power=1) warm pools of light, radius meters. Budget 16k castle, 5k props, 200 per avatar. castle.py owns ALL ground, collision bounds, grand scenery, architecture, paths, furnishings etc. props.py owns characters/npc & interactables, their distinctive devices, moving cable cars and ropes. castle and props coordinate directly on design.
-Scene output format array of arrays [kind,x,y,z,w,d,h,color,yaw,pitch,roll,solid,glow,tag] (kind 'box','cyl','cone','ball','light' (w=radius,d=power rest defaults); solid boolean), file Content/World.json, flat JSON. Avatar geometry included in same array tagged 'p0' 'p1' or 'p0:L' 'p1:R' etc at LOCAL zero feet facing +X. More dynamic tags TBD. 
-Layout. Reserve clear circle radius 7 for props around each named puzzle center (flat snow or stone z=0, paths etc ok, no occlusions or obstacles), radius 1.5 around standalone interactables. Keep grand avenues visible. All districts connected. 
-A west Foundry (-32,-20) pipe repair board, 
-B east belfry (+32,-20) tuned bells,
-C northwest (-32,20) counterweight scale puzzle,
-D northeast (+32,20) survey beacon aiming puzzle,
-E six relay stations dotting open central court in ring at (-12,-10),(0,-15),(12,-10),(12,10),(0,15),(-12,10), dispatch table in center (0,0).
-Finale twin brake winches (-6,40),(6,40), cable cars arrive near (0,47), clear corridor +/- 10 x all y >= 38 and gap in north wall+cables through it. 
-NPCs (-5,-33) steward, (-23,-23) smith, (23,-23) cantor, (-23,23) porter,(23,23) surveyor,(5,2) courier,(-10,36) engineer. 
+Vespera scene
+
+The Python modules in Tools define a shared right-handed world. One unit is a metre. East is +X, north +Y and altitude +Z. Zero yaw faces east. The rotation sequence is Rz(yaw) Ry(pitch) Rx(roll) in degrees. Unreal maps north to +X, east to +Y and converts distances to centimetres.
+
+Run Tools/generate.py to generate the common data. The output consists of the mesh library, instances, targets and the native layout header. Each instance has these fields in order.
+kind, x, y, z, width, depth, height, hex color, yaw, pitch, roll, solid, emission, tag
+
+Basic kinds are centered box, cone, cyl and ball. For a light, width is the radius and depth is the power. Named geometry uses the mesh format in Mesh.txt. Tags are documented in Tags.txt. All colliders are static upright yawed boxes. The wardens have a 34 cm radius, 182 cm body and 162 cm eye height. Their entry points are (-1,-40) and (1,-40).
+
+Tools/castle.py and architecture.py generate the streets and buildings. Tools/props.py and people.py provide the cast, the original machinery and the rescue. The other paired challenges live in ice.py, cargo.py and flame.py. Check movement routes after any scenery change with node --test Tests/walk.test.mjs.

@@ -19,11 +19,11 @@
     <h1>Frostwake</h1>
     <div class="smallcaps subtitle">The Last Crossing</div>
   </div>
-  <div id="preamble">Three cars hang above the gorge. The register lists twenty-six passengers. From the far side, twenty-seven voices answer.</div>
+  <div id="preamble">Three cable cars hang above the gorge. The register lists twenty-six passengers. From the far side, twenty-seven voices answer.</div>
   <div id="home">
-    <button id="host" class="primary" disabled>Host expedition <i>→</i></button>
-    <button id="resume" hidden>Resume expedition <i>⟲</i></button>
-    <button id="join">Join a friend <i>→</i></button>
+    <button id="host" class="primary" disabled>Host expedition</button>
+    <button id="resume" hidden>Resume expedition</button>
+    <button id="join">Join a friend</button>
     <div class="choices"><button id="practice" class="text">Practice alone</button><button id="guide" class="text">Field guide</button></div>
     <div class="connection">
       <label for="mode">Connection</label>
@@ -33,8 +33,8 @@
   <form id="codeform" hidden>
     <label for="code">Your friend’s invitation code</label>
     <input id="code" autocomplete="off" placeholder="ABC234" maxlength="9" spellcheck="false">
-    <button class="primary" id="enter">Join expedition <i>→</i></button>
-    <button type="button" class="text back">← Back</button>
+    <button class="primary" id="enter">Join expedition</button>
+    <button type="button" class="text back">Back</button>
   </form>
   <div id="busy" hidden><div class="smallcaps" id="progress">Reaching the pass...</div><button class="text back">Cancel</button></div>
   <div id="error" role="alert"></div>
@@ -48,7 +48,7 @@
    <div id="markers"></div>
    <div id="report" class="glass" hidden></div>
    <div id="prompt" class="glass" hidden><h2 id="station"></h2><div id="lines"></div></div>
-   <div id="keys"><b>M</b> Map &amp; journal &nbsp; <b>F</b> Signal &nbsp; <b>Esc</b> Menu</div>
+   <div id="keys"><span id="invite" hidden><b>C</b> Copy invite &nbsp; </span><b>M</b> Map &amp; journal &nbsp; <b>F</b> Signal &nbsp; <b>Esc</b> Menu</div>
 </div>
 <section id="atlas" hidden>
   <div id="folio">
@@ -66,6 +66,7 @@
     <h2 id="topic"></h2>
     <div id="guideText"></div>
     <div class="choices" id="settings" hidden><button class="text" id="sound">Sound on</button><label>Look <input id="sensitivity" type="range" min="4" value="11" max="25"></label></div>
+    <button class="text" id="copyInvite" hidden>Copy invitation</button>
     <button id="backToGame" class="primary">Return</button>
     <button id="quit" hidden>Leave expedition</button>
   </div>

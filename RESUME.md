@@ -1,17 +1,27 @@
-# Frostwake · Vespera
+# Build and verification notes
 
-If a usage limit stops this session, continue from this repository. The user explicitly wants six agents in parallel and frequent public checkpoints in beniramsden/GameDev main especially at every 10% warning. Do not start over.
+Start with [the playable browser edition](https://beniramsden.github.io/GameDev/) or [the Unreal Engine 5.5 project](BUILD.md). The public site serves a standalone build from the gh-pages branch. Source lives on main.
 
-Latest direction replaces winter castle with an original vibrant, detailed cinematic Italian Renaissance trading town. Spring thaw in Vespera. Light unease, no heavy horror. Three cable cars stranded by avalanche, 26 names but 27 people on board. Mara's son Nico has defied the Duke's abandonment order. Two friends on Discord explore the same open town with twelve varied co-op challenges.
+## Rebuild the browser game
 
-## Current state
-- Windows Unreal 5.5 source with listen server and HUD, twelve complete challenge modules, Windows packaging automation, BuildWindows.bat and BUILD.md. No Unreal installed, only 7.5 GB available on this Cloud machine so no Unreal build or playtest yet.
-- Shared scene authored in Python. Run python Tools/generate.py after scene changes. Generates Content/Data/*.json and FrostLayout.h. Full Vespera, people, puzzles, collision. World meters east/north/up, UE X north in cm, Y east. See Design for earlier plans, fully superseded by current code.
-- C++ rules and full Campaign shared in Source/Frostwake/FrostCampaign.h; 224 integers. Test binaries Tests/{rules,cargo,ice,flame}.cpp standalone C++17, each supports --trace 42 successful play. Base, cargo, ice, mirrors tested across thousands of seeds. Tools/wasm.sh via clang++ and wasm-ld. In current workspace run ../wasm. Browser accesses compiled Web/rules.wasm via Web/logic.js.
-- Remaining work on companion standalone HTML for immediately playable game. Web/view.js Three.js renderer, Web/net.js + Tools/serve.mjs transport, Web/index.html, app.css, space.js collision, Web/music.js in progress. Integrate Web/main.js, Tools/bundle.mjs esbuild .jpg and .ttf dataurl, .wasm binary, inline into index.html at /*SCRIPT*/ and /*STYLE*/, use Content/Data World and Targets JSON. Build standalone Frostwake.html. Test through Chromium Playwright, create downloadable copy + ZIP and push public GitHub release or committed standalone file. Transport local/relay and native local PeerServer passed in isolation. Public inter-network play remains unverified. Continue until playable and verified. Check git status and latest commits before resuming. Update these notes.
+The scene data and WebAssembly module are checked in. For a frontend-only change, start at step 3.
 
-## Newest visual pass and current blockers
-User wants a dramatic improvement in realism. Provided a street-level reference of a vibrant Mediterranean town, pale weathered limestone, plantings, trellises, Greco-Roman porticoes, long shadows. They dislike blocky characters/buildings. Six roles: mechanisms owns human mesh sculpting (people.py + props.py). castle owns architecture, Webworld owns Web/view.js, unreal owns UE mesh import, rules owns UE game framework saves, network owns transport, music and collision. New spec Design/Mesh.txt. Changes at 10% checkpoint may be in progress. Regenerate world, verify Meshes.json populated. Web/session.js, journal.js, music.js and Tools/bundle.mjs added. Need Web/main.js tying everything together. Check latest commit before assuming anything is missing. Actual tests passed 124 full campaign WASM replays, all 63 target reachability and local pair via live PeerJS broker (single machine). Hardware testing on real separate networks & native Unreal still pending.
+1. For geometry changes, run `python Tools/generate.py`. It writes the common town, mesh library, interaction points and Unreal layout header. Check them with `python -c "from Tools.build_windows import check_scene; check_scene()"`.
+2. For rules changes, run `sh Tools/wasm.sh` with clang++ and wasm-ld on PATH. This builds Web/rules.wasm directly from the same FrostCampaign.h that the Unreal host uses.
+3. Run `npm ci` with Node 22 or later, then `npm run build`. The generated Frostwake.html includes the game assets, WebAssembly, fonts and license notices. Run `npm start` for local play.
+4. For a Pages update, publish the tested HTML as index.html on gh-pages next to .nojekyll. Preserve the history of both branches. Wait for GitHub Pages to finish building, then compare the served file to the release bundle.
 
-## Current playable build
-Web/main.js is complete. npm ci then npm run build generates self-contained Frostwake.html. Browser two-player is playable. Two actual Chromium players via local and LAN relay walked from spawn, solved the Belfry from real clues, replicated all 224 words, reconnected. 124 full campaign WASM replays passed and all 63 targets reachable. Tests/play.mjs passed standalone Chromium WebGL on the first complete custom mesh bundle. Re-run after final refinements. No UE install here. The user approved a public play link if free. Check GitHub Pages status and releases alongside main.
+## Tests
+
+Use a local C++17 compiler, Node and Chromium. Set CHROME to the browser executable if necessary. Browser automation uses Playwright.
+
+| Command | Coverage |
+|---|---|
+| `npm test` | Native puzzle suites, 124 full WebAssembly solution replays, all 120 orders of the first five challenges, goal reachability, capsule sweeps, relay and local transports |
+| `node Tests/duo.mjs` | Two players physically navigate to the bells, solve from separate clues, verify replicated state, rejoin and resume. Exercises browser sessions without rendering. |
+| `node Tests/play.mjs` | Loads the bundled HTML in Chromium with WebGL 2, checks rendering, navigation, movement, map, switching wardens and menu controls |
+| `node Tests/invite.mjs` | Opens a room link, verifies code prefilling and the host copy control |
+| `python -m unittest discover -s Tests` | Windows packaging orchestration using simulated engine commands, scene validation and failure handling |
+| `c++ -std=c++17 -O2 Tests/checkpoint.cpp -o checkpoint` | Run the resulting binary to test native save validation. See the test file for full replay options. |
+
+The automated campaign solves use recorded inputs and abbreviate travel between stations. Movement, thin walls and corner collisions are exercised separately. The public PeerJS broker was tested with two native WebRTC peers on one machine. Hardware performance, connectivity across different residential networks and the native Unreal executable remain unverified. Use the Windows build guide for the native smoke tests.

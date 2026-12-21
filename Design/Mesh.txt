@@ -1,6 +1,11 @@
-In /workspace/work/Frostwake: I'll provide these Python scene methods in Tools/generate.py and generate the data:
+Custom geometry in Tools/generate.py
+
 s.define(name, vertices, faces, colors=None, normals=None)
-name unique string, vertices list of (x,y,z) triples, faces list of (i,j,k) zero-based CCW triangle index triples as seen from outside in right-handed coords (x east y north z up), colors optional list of '#abcdef' sRGB hex strings per vertex (default white), normals optional list of triples (default I calculate area-weighted smooth by vertex index; duplicate vertices at hard edges). 
-s.mesh(name,x,y,z,w=1,d=1,h=1,color='#ffffff',yaw=0,pitch=0,roll=0,glow=0,tag='') same as box except w,d,h are POSITIVE SCALE FACTORS applied to vertices about LOCAL ORIGIN, NOT full widths, and never solid. color multiplies vertex colors. Reuse geometry by name. Provide collision separately. 
-File Content/Data/Meshes.json object keys 'm:name' (yes including m: prefix) values {"p":[x,y,z,...], "n":[nx,ny,nz,...],"i":[a,b,c,...],"c":[r,g,b,...]} flattened triples with sRGB color c 0..255 int; if no vertex colors c array empty. Normals always provided. World.json identical except kind is 'm:name' for custom meshes and w d h are scale factors. UE remember handedness. Web: export createView(canvas,world,meshes). Material texture by world coords via existing shaders. Vertex color multiplication if present, for cloth and humans avoid stone/wood grain. 
-Budget per architecture and people creator: <= 65k unique vertices (prefer lower for loading time); instanced triangle budget for each agent ~400k visible in world. Consider LOD for noninteractive characters, limiting draw calls by combining similar materials into one custom mesh with vertex coloring. No per-face draw calls. Human mesh names start 'human' for shading. Other names describe each material e.g. 'brick', 'stucco', 'roof', 'timber', 'metal', 'stone' etc.
+
+Use a unique name, position triples and counterclockwise triangle index triples with zero-based indices. Colors are optional per-vertex #RRGGBB strings in sRGB. Normals are optional triples. By default the generator computes area-weighted normals for each vertex index. Duplicate vertices for hard edges.
+
+s.mesh(name,x,y,z,w=1,d=1,h=1,color='#ffffff',yaw=0,pitch=0,roll=0,glow=0,tag='')
+
+Width, depth and height are positive scale factors about the authored origin. The instance tint multiplies the vertex colors. Reuse the mesh by name. Define collision separately with upright boxes.
+
+Content/Data/Meshes.json uses keys of the form m:name. Each value contains flattened triples in p (positions), n (normals), i (indices) and c (sRGB bytes). The color array is empty for a uniform tint. World.json uses the same key in the instance kind field. Web/view.js and FrostMeshLibrary.cpp consume this geometry. The Unreal importer swaps the horizontal axes and accounts for mesh winding.

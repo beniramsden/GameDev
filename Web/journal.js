@@ -51,10 +51,14 @@ export function createJournal(sites,targets,obstacles,choose){
     $('record').textContent=t.name+(won?' · Evidence':'');
     $('entry').textContent=won?t.evidence:t.mission;
   }
-  function update(people,who,together){
+  function update(people,who,together,mask){
+    if(mask!==undefined && lastMask!==mask)refresh(mask);
+    const overlap=together&&Math.hypot(people[0].x-people[1].x,people[0].y-people[1].y)<13;
     people.forEach((p,i)=>{
       const el=players[i];el.hidden=i!==who&&!together;
-      xy(el,p.x,p.y);el.style.color=i?'#8feede':'#ffc070';
+      xy(el,p.x,p.y);
+      el.style.transform=overlap?(i===who?'translate(-50%,-120%)':'translate(-50%,35%)'):'translate(-50%,-50%)';
+      el.style.color=i?'#8feede':'#ffc070';
       el.textContent=i===who?'▲ You':i?'● Frost':'● Ember';
     });
   }

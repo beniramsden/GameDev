@@ -1,12 +1,13 @@
-Expanding game. Common C++ engine namespace Frost:: NAME. Files e.g. Source/Frostwake/FrostIce.h includes "FrostRules.h". Provide your own inline functions within namespace Frost::Ice:
-inline void reset(int* s,int seed); // array already zeroed and basic rules reset. Frost::Size will be 224, int32.
-inline void tick(int* s,const float* xy); // every 0.1s, xy array of 4 floats {x0,y0,x1,y1} in m.
-inline void leave(int* s,int slot);
-inline int act(int* s,int slot,int id,int dir,const float* xy); // E=+1 Q=-1
-inline const char* feedback(int result); // local result codes, I'll offset
-inline const char* describe(const int* s,int slot,int id); // 270 characters max, 5 short lines made with Frost::Detail::Card. For passive interaction (walking on ice, carrying objects) ALSO id==-3 should return string up to 110 chars (2 lines) to show as passive HUD when no active target in reach for participants or "" otherwise. Called per frame.
-s[0] bitmask, permanently set your assigned 2 completion bits, never unset. Use no system headers, no STL. See existing FrostRules.h. Use deterministic generation or fixed but challenging, interesting solutions. Must require both players, must be possible to retry, no softlocks. Also author 3D props file with own def build(s) e.g. Tools/ice.py see Tools/props.py and /workspace/work/CONTRACT and TAGS. Interactive s.hot(id,x,y,z,title). Reach 2.55m horizontal, 48 degrees tolerance, no vertical check. No tiles/decoration with solid=True unless actual obstacle. Each puzzle must fit +/- 7m in every direction from your centers, floor at 0, decor up to .05 so walkable decorations z .07. All solid boxes collidable. Up to 1800 static shapes & 150 dynamic tags per pair. Send map names, narrative detail to me. Each add your own standalone C++ Tests/<name>.cpp compile with g++. 
-Ice ice.py / FrostIce.h owned by unreal agent. (-32,0) bit64 ice crossing / (32,0) bit128 moving objects: IDs 71..99, state 96..135.
-Cargo cargo.py / FrostCargo.h owned by network agent. (-19,32) bit256 / (19,32) bit512: IDs 100..129 state 136..175. 
-Flame flame.py / FrostFlame.h owned by webworld agent. (-50,0) bit1024 / (50,0) bit2048: IDs 130..159 state 176..215.
-Main story: Castle's last 27 refugees stranded off mountain pass, ledger says 26. Mara's son aboard secretly after turning against the Lord's order to abandon third car, 7 named supporting NPCs who live here in fair alpine gothic fortress, high stakes & mystery not horror. Each extra pair should feel part of castle life / placemaking / storm rescue. Let me know what you decide.
+Frostwake campaign
+
+The host owns 224 signed 32-bit state words. All puzzle modules are freestanding C++17. FrostCampaign.h calls all four modules and provides evidence, names and map points. Hosts sample player positions at 10 Hz. FrostLayout.h and Content/Data/Targets.json describe the same 63 targets. Positions are east and north in metres.
+
+Module                 Target IDs      Completion bits
+FrostRules.h           1 to 62         1 Foundry, 2 Belfry, 4 Ballast, 8 Lookout, 16 Signal Court, 32 Crossing
+FrostIce.h             71 to 86        64 Millpond, 128 Twin Slip
+FrostCargo.h           100 to 121      256 Claims Hall, 512 Line Thrower
+FrostFlame.h           130 to 142      1024 Mirror Cloister, 2048 Glassworks
+
+State word 0 is the permanent solved mask. The twin brakes require all eleven other sites (4063). Finishing the third car sets bit 32. Word 1 drives the fifteen-second arrival. Call Campaign::disconnect on loss of a player so paired transient actions do not latch across reconnections.
+
+Each corresponding Tests/*.cpp accepts --trace followed by the integer seed. Tests/campaign.test.mjs shows how to combine traces and includes a premature attempt on the brakes.

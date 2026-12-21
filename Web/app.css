@@ -100,3 +100,8 @@ dt{color:var(--gold)}dd{margin:0}
  #front{width:88%;max-width:390px;left:50%;transform:translate(-50%,-50%)}#shade{background:#071b20be}
  .columns{display:block}.heading{margin:0 0 12px}#folio{padding:20px}#map{margin-bottom:18px}#keys{font-size:.76rem}#topRight{max-width:33vw}#topLeft{padding:6px}#compass{top:18vh}#report{top:31%}
 }
+select{appearance:none;padding-right:1.35rem;background:linear-gradient(45deg,transparent 50%,#f9d9a0 50%) calc(100% - 10px) 55% / 6px 6px no-repeat,linear-gradient(135deg,#f9d9a0 50%,transparent 50%) calc(100% - 4px) 55% / 6px 6px no-repeat}
+#copyInvite{display:block}
+#copyInvite[hidden]{display:none}
+#persons .person{font-size:.92rem;text-shadow:0 1px 3px #000}
+@media(max-width:620px){#keys{max-width:94%;white-space:normal;text-align:center}#keys #invite{display:none}}

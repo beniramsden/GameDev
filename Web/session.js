@@ -22,7 +22,7 @@ function unpack(p,a){
 export function startSession({logic,space,targets,mode,code,save,onStatus,report,noise}){
   const solo=mode==='practice',host=!code;
   const {state}=logic,people=[avatar(0),avatar(1)];
-  let who=+!host,connected=solo,net,clock=0,nextPose=0,age=0,saved=0,closed=false;
+  let who=+!host,connected=solo,net,clock=0,nextPose=0,age=0,saved=0,savedCars=0,closed=false,warningSent=false;
   let budget=.6,lastPose=performance.now(),lastAct=-1000,signal=null;
   const now=()=>performance.now()/1000;
   const msg=(...fields)=>net?.send(fields);
@@ -31,12 +31,15 @@ export function startSession({logic,space,targets,mode,code,save,onStatus,report
     if(host&&connected&&!solo) msg('world',Array.from(state),pose(people[0]));
   }
   function checkpoint(){
-    if(!host||solo||!state[0]||saved===state[0])return;
+    if(!host||solo||!state[0]||(saved===state[0]&&savedCars===state[6]))return;
     try{
       if(state[0]&32)localStorage.removeItem(idFor);
       else localStorage.setItem(idFor,JSON.stringify(Array.from(state)));
-      saved=state[0];
-    }catch{}
+      saved=state[0];savedCars=state[6];
+    }catch{
+      if(!warningSent) report('This browser blocked local saves. Keep your room open to preserve the run.');
+      warningSent=true;
+    }
   }
   function apply(slot,id,dir){
     if(aim(people[slot],targets)?.[0]!==id||Math.abs(dir)!==1)return;
@@ -68,7 +71,8 @@ export function startSession({logic,space,targets,mode,code,save,onStatus,report
       const p=people[1],t=performance.now();
       budget=Math.min(3,budget+(t-lastPose)*.007);lastPose=t;
       const dx=proposed.x-p.x,dy=proposed.y-p.y,d=Math.hypot(dx,dy),test={...p};
-      if(d<=budget+.01)space.move(test,dx,dy);
+      if(d>budget+.01){msg('fix',pose(p));return}
+      space.move(test,dx,dy);
       if(!space.clear(proposed.x,proposed.y)||Math.hypot(test.x-proposed.x,test.y-proposed.y)>.12){
         msg('fix',pose(p));return;
       }
@@ -82,7 +86,7 @@ export function startSession({logic,space,targets,mode,code,save,onStatus,report
   }
   logic.start(crypto.getRandomValues(new Uint32Array(1))[0]&0x7fffffff);
   if(save){
-    state.set(save);logic.leave(0);logic.leave(1);saved=state[0];
+    state.set(save);logic.leave(0);logic.leave(1);saved=state[0];savedCars=state[6];
   }
   if(solo)queueMicrotask(()=>status('connected','Switch wardens with V.'));
   else net=connect({mode,code,onStatus:status,onMessage:receive});
