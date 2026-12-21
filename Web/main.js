@@ -102,8 +102,8 @@ function back(){
 }
 function map(){
   if(phase==='atlas')return back();
-  ui('atlas');journal.open(state[0],selected,session.who);
-  journal.update(session.people,session.who,session.ready);
+  ui('atlas');journal.open(state[0],selected,session.who,state[216]);
+  journal.update(session.people,session.who,session.ready,state[0],state[216]);
 }
 click('host',()=>start($('mode').value));click('practice',()=>start('practice'));
 click('resume',()=>start($('mode').value,'',readSave(state.length)));
@@ -203,7 +203,7 @@ function hud(t){
   text('room',solo?'V   ·   Switch wardens':(ready?'Together':'Waiting')+'   ·   '+session.code);
   text('hint',document.pointerLockElement?'':screenTime<18?'Click to look around · WASD to move':'Click to look · P for menu');
   text('bearing',direction(me.yaw));
-  text('course',mask&32?'':direction(Math.atan2(site.y-me.y,site.x-me.x))+' · '+site.name);
+  text('course',mask&32?'':direction(Math.atan2(sites[selected].y-me.y,sites[selected].x-me.x))+' · '+sites[selected].name);
   partnerMark(other.x,other.y,2.15,(who?'Ember':'Frost')+' · '+Math.round(dist(me,other))+' m',ready&&dist(me,other)>1.7);
   track(sites[selected].x,sites[selected].y,4.2,sites[selected].name,dist(me,sites[selected])>11);
   ping(signal?.x||0,signal?.y||0,1.6,'Signal',!!signal);
@@ -240,7 +240,7 @@ function frame(){
     move(Math.min(dt,.1));
     if(!(paused&&session.solo))session.advance(dt);
     const {who,people,ready,me,other}=session;
-    if(phase==='atlas')journal.update(people,who,ready,state[0]);
+    if(phase==='atlas')journal.update(people,who,ready,state[0],state[216]);
     if(phase==='game')screenTime+=dt;
     if(ready){
       if(state[4]!==serial&&state[3]>=21&&state[3]<=24)noise.bell(state[3]);
