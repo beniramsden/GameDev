@@ -19,7 +19,7 @@ initLanguage();
 const canvas=$('game'),logic=campaign(binary),{sites,state}=logic,space=createSpace(world);
 const noise=createSound(),keys=new Set();
 logic.start(42);
-let selected=0,view,session,phase='home',paused=false,mute=false,warning=0,
+let selected=0,seenChapter=0,view,session,phase='home',paused=false,mute=false,warning=0,
     lastBits=0,serial=0,ended=false,bob=0,drag=false,screenTime=0;
 const now=()=>performance.now()/1000;
 const journal=createJournal(sites,targets,space.obstacles,n=>{selected=n});
@@ -50,7 +50,7 @@ function leave(note=''){
 }
 function start(mode,code='',save=null){
   noise.unlock();ui('busy');text('progress','Opening the watch…');text('error','');
-  selected=0;screenTime=0;lastBits=save?.[0]||0;
+  selected=0;seenChapter=0;screenTime=0;lastBits=save?.[0]||0;
   if(save)selected=Math.max(0,sites.findIndex(d=>!(lastBits&d.bit)));
   show('invite',!code&&mode!=='practice');
   session=startSession({logic,mode,space,targets,code,save,noise,report,onStatus(key,message){
@@ -86,7 +86,8 @@ function dialog(help=false,ending=false){
   else{
     if(session)para(session.solo?'Practice · V switches between the two wardens.':'Room '+session.code+' · '+statusLabels[session.mode]+'. Timers keep running while this menu is open.');
     if(help)para('Both choose Online. One hosts and shares the six-character code. The other chooses Join a friend. Keep Discord open for voice. Direct connections may reveal your IP address to your friend.');
-    para('Talk to Steward Mara just north of the market entrance. The order of repairs is up to you. Compare what each warden sees. Your tools and readings differ.');
+    para('Talk to Steward Mara by the market entrance. Restore Southgate first; each chapter opens another part of the city. Follow the evidence against Duke Ohnepixel. Compare what each warden sees.');
+    para(logic.story());
     $('guideText').insertAdjacentHTML('beforeend','<dl><dt>W A S D</dt><dd>Move · Shift to walk</dd><dt>Mouse / arrows</dt><dd>Look · click to capture</dd><dt>E / Q</dt><dd>Use / alternate</dd><dt>F</dt><dd>Mark a spot</dd><dt>M / Tab</dt><dd>Map and evidence</dd><dt>Esc</dt><dd>Release mouse / menu</dd></dl>');
     if(help)para('For a local test choose Two tabs in both windows. LAN / VPN requires the included relay. Practice lets you control both players with V.');
     if(session?.host&&!session.solo)para('Repairs save automatically in this browser. A new expedition replaces the previous save at the first completed repair.');
@@ -187,14 +188,24 @@ const hints=targets.map(()=>mark());
 function hud(t){
   const {me,ready,who,other,signal,solo}=session,mask=state[0],site=sites[selected];
   const complete=sites.reduce((n,d)=>n+!!(mask&d.bit),0);
-  text('identity',(who?'Frost':'Ember')+'   ·   '+complete+' / 12');
-  text('goal',mask&32?'The crossing is safe':complete===11?'Take the twin brakes':me.y< -32&&!mask?'Speak to Steward Mara':site.name+'   ·   '+Math.round(dist(me,site))+' m');
+  const chapter=logic.chapter(), chapterTitle=logic.chapterName(chapter);
+  const open=state[216];
+  if(chapter!==seenChapter){
+    seenChapter=chapter;
+    if(screenTime>0)report('Chapter '+chapter+' · '+chapterTitle+'\n'+logic.story(chapter),12);
+  }
+  if(!(mask&sites[selected].bit)&&sites[selected].requires&&!(open&sites[selected].requires)){
+    const next=sites.findIndex(d=>!(mask&d.bit)&&(!d.requires||(open&d.requires)));
+    if(next>=0)selected=next;
+  }
+  text('identity',(who?'Frost':'Ember')+' · Chapter '+Math.min(chapter,5)+' · '+complete+' / 12');
+  text('goal',mask&32?'The crossing is safe':complete===11?'Take the twin brakes':me.y< -32&&!mask?'Speak to Steward Mara':chapterTitle+' · '+sites[selected].name+' · '+Math.round(dist(me,sites[selected]))+' m');
   text('room',solo?'V   ·   Switch wardens':(ready?'Together':'Waiting')+'   ·   '+session.code);
   text('hint',document.pointerLockElement?'':screenTime<18?'Click to look around · WASD to move':'Click to look · P for menu');
   text('bearing',direction(me.yaw));
   text('course',mask&32?'':direction(Math.atan2(site.y-me.y,site.x-me.x))+' · '+site.name);
   partnerMark(other.x,other.y,2.15,(who?'Ember':'Frost')+' · '+Math.round(dist(me,other))+' m',ready&&dist(me,other)>1.7);
-  track(site.x,site.y,4.2,site.name,dist(me,site)>11);
+  track(sites[selected].x,sites[selected].y,4.2,sites[selected].name,dist(me,sites[selected])>11);
   ping(signal?.x||0,signal?.y||0,1.6,'Signal',!!signal);
   const target=aim(me,targets);
   targets.forEach(([id,x,y,z,title],i)=>{
