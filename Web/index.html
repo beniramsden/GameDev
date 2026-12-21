@@ -17,26 +17,27 @@
       <path d="m123 45 4 6-4 7-4-7zM109 51h28" fill="currentColor"/>
     </svg>
     <h1>Frostwake</h1>
-    <div class="smallcaps subtitle">The Last Crossing</div>
+    <div class="smallcaps subtitle" data-i18n>The Last Crossing</div>
   </div>
-  <div id="preamble">Three cable cars hang above the gorge. The register lists twenty-six passengers. From the far side, twenty-seven voices answer.</div>
+  <div id="preamble" data-i18n>Three cable cars hang above the gorge. The register lists twenty-six passengers. From the far side, twenty-seven voices answer.</div>
+  <div class="connection"><label for="language">Language / Sprache</label> <select id="language" aria-label="Language / Sprache"><option value="en">English</option><option value="de">Deutsch</option></select></div>
   <div id="home">
-    <button id="host" class="primary" disabled>Host expedition</button>
-    <button id="resume" hidden>Resume expedition</button>
-    <button id="join">Join a friend</button>
-    <div class="choices"><button id="practice" class="text">Practice alone</button><button id="guide" class="text">Field guide</button></div>
+    <button id="host" class="primary" disabled data-i18n>Host expedition</button>
+    <button id="resume" hidden data-i18n>Resume expedition</button>
+    <button id="join" data-i18n>Join a friend</button>
+    <div class="choices"><button id="practice" class="text" data-i18n>Practice alone</button><button id="guide" class="text" data-i18n>Field guide</button></div>
     <div class="connection">
-      <label for="mode">Connection</label>
+      <label for="mode" data-i18n>Connection</label>
       <select id="mode"><option value="online">Online · peer to peer</option><option value="relay">LAN / VPN</option><option value="local">Two tabs</option></select>
     </div>
   </div>
   <form id="codeform" hidden>
-    <label for="code">Your friend’s invitation code</label>
+    <label for="code" data-i18n>Your friend’s invitation code</label>
     <input id="code" autocomplete="off" placeholder="ABC234" maxlength="9" spellcheck="false">
-    <button class="primary" id="enter">Join expedition</button>
-    <button type="button" class="text back">Back</button>
+    <button class="primary" id="enter" data-i18n>Join expedition</button>
+    <button type="button" class="text back" data-i18n>Back</button>
   </form>
-  <div id="busy" hidden><div class="smallcaps" id="progress">Reaching the pass...</div><button class="text back">Cancel</button></div>
+  <div id="busy" hidden><div class="smallcaps" id="progress" data-i18n>Reaching the pass...</div><button class="text back" data-i18n>Cancel</button></div>
   <div id="error" role="alert"></div>
 </section>
 <div id="edition"><span class="diamond"></span> Vespera &nbsp; / &nbsp; Two-player co-op</div>
@@ -66,11 +67,11 @@
     <h2 id="topic"></h2>
     <div id="guideText"></div>
     <div class="choices" id="settings" hidden><button class="text" id="sound">Sound on</button><label>Look <input id="sensitivity" type="range" min="4" value="11" max="25"></label></div>
-    <button class="text" id="copyInvite" hidden>Copy invitation</button>
-    <button id="backToGame" class="primary">Return</button>
-    <button id="quit" hidden>Leave expedition</button>
+    <button class="text" id="copyInvite" hidden data-i18n>Copy invitation</button>
+    <button id="backToGame" class="primary" data-i18n>Return</button>
+    <button id="quit" hidden data-i18n>Leave expedition</button>
   </div>
 </div>
-<div id="loading"><div class="smallcaps">Opening Vespera</div><div class="bar"></div></div>
+<div id="loading"><div class="smallcaps" data-i18n>Opening Vespera</div><div class="bar"></div></div>
 <script>/*SCRIPT*/</script>
 </body></html>
