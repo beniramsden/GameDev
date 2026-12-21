@@ -1,6 +1,7 @@
 // Vespera | The valley at golden hour. The view never mutates the authority's state.
 // All art comes from the same metre-scale, Z-up scene used by Unreal.
 import * as T from 'three';
+import {isWater,waterLayer} from './water.js';
 
 const TAU = Math.PI * 2, radians = Math.PI / 180;
 const sun = new T.Vector3(-.68,.78,.343).normalize();
@@ -79,7 +80,7 @@ function makePatina() {
 // Low-altitude pools of torchlight and ambient contact shadows. Baked once
 // so every wall, cobblestone and door can share dozens of local sources.
 function makeLightField(rows) {
-  const size=768, ppm=size/160;
+  const size=1152, ppm=size/280;
   const field = new Uint8ClampedArray(size*size*4);
   for (const [shape,x,y,z,w,d,h,hex,yaw,,,solid] of rows) {
     if (shape !== 'light' && (!solid || z-h/2>0.3 || z+h/2<0.24)) continue;
@@ -87,7 +88,7 @@ function makeLightField(rows) {
     const cs = Math.cos(yaw*radians), sn = Math.sin(yaw*radians);
     const radius = light ? w : 1.45;
     const extent = (radius+(light?0:Math.hypot(w,d)*0.5))*ppm;
-    const cx=(x+80)*ppm,cy=(y+80)*ppm;
+    const cx=(x+140)*ppm,cy=(y+166)*ppm;
     const color = rgba(hex);
     for(let j=Math.max(0,Math.floor(cy-extent));j<=Math.min(size-1,cy+extent);j++)
       for(let i=Math.max(0,Math.floor(cx-extent));i<=Math.min(size-1,cx+extent);i++){
@@ -158,7 +159,7 @@ const viewVertex = `
       else tiled=extent.x>extent.z ? local.xz : local.zx;
     }
     base = instanceColor*paint;
-    if(surface.y==7. && world.z>1.2){
+    if((surface.y==7. || surface.y==11.) && world.z>.57){
       p.x+=.028*sin(world.z*2.+world.x+clock*1.16);
       p.y+=.016*sin(world.z*4.+world.y+clock*1.8);
     }
@@ -191,7 +192,7 @@ const viewVertex = `
 const viewFragment = `
   uniform sampler2D patina, shadeMap, lightMap;
   uniform vec3 sunDir, player;
-  uniform float clock, sunrise;
+  uniform float clock, sunrise, shadowResolution;
   varying vec3 normalW, world, base, edge, limit;
   varying vec4 finish;
   varying vec2 tiled;
@@ -200,11 +201,11 @@ const viewFragment = `
   float sunlight(float incidence) {
     if (incidence<=0.) return 0.;
     if(max(abs(shadePos.x-.5),abs(shadePos.y-.5))>.498) return 1.;
-    vec2 f = fract(shadePos.xy*2048.-.5);
-    vec2 q = shadePos.xy-f/2048.;
+    vec2 f = fract(shadePos.xy*shadowResolution-.5);
+    vec2 q = shadePos.xy-f/shadowResolution;
     float z = shadePos.z-(.00023+.00048*(1.-incidence));
-    vec4 taps = vec4(texture2D(shadeMap,q).r,texture2D(shadeMap,q+vec2(1./2048.,0.)).r,
-       texture2D(shadeMap,q+vec2(0.,1./2048.)).r,texture2D(shadeMap,q+vec2(1./2048.)).r);
+    vec4 taps = vec4(texture2D(shadeMap,q).r,texture2D(shadeMap,q+vec2(1./shadowResolution,0.)).r,
+       texture2D(shadeMap,q+vec2(0.,1./shadowResolution)).r,texture2D(shadeMap,q+vec2(1./shadowResolution)).r);
     taps = step(vec4(z),taps);
     return mix(mix(taps.x,taps.y,f.x),mix(taps.z,taps.w,f.x),f.y);
   }
@@ -227,7 +228,7 @@ const viewFragment = `
     return .67;
   }
   float overhead(vec3 where,vec2 offset) {
-    float sampleZ=texture2D(skyDepth,(where.xy+offset)/164.+.5).r;
+    float sampleZ=texture2D(skyDepth,(where.xy+offset+vec2(140.,166.))/280.).r;
     return smoothstep(.24,3.,94.-159.*sampleZ-where.z);
   }
   void main(){
@@ -262,7 +263,7 @@ const viewFragment = `
     float skyVisibility=1.-cover*.145;
     float direct=max(0.,dot(n,sunDir));
     float light=sunlight(max(0.,dot(normalW,sunDir)));
-    vec4 pool=texture2D(lightMap,world.xy/160.+.5);
+    vec4 pool=texture2D(lightMap,(world.xy+vec2(140.,166.))/280.);
     float ground=1.-smoothstep(0.,1.45,world.z);
     float ao=(1.-pool.a*.81*ground)*clamp(1.+displacement*.64,.61,1.04);
     vec2 offset=world.xy-player.xy;
@@ -291,7 +292,11 @@ const viewFragment = `
       grey=.54+wave;
       sheen=vec3(pow(wave,4.))+skyLight*edgeLight*1.36;
     }
-    if(type==7.) illumination+=vec3(.396,.411,.078)*pow(max(0.,dot(ray,sunDir)),4.);
+    if(type==7. || type==11.){
+      float scattered=pow(max(0.,dot(ray,sunDir)),2.);
+      illumination+=vec3(.513,.539,.124)*scattered+.073;
+      illumination*=.89+grit.r*.27;
+    }
     if(type==9.) {
       float side=max(0.,dot(n,vec3(.767,-.135,.627)));
       illumination+=vec3(.092,.083,.08)+side*vec3(.246,.206,.171);
@@ -383,11 +388,11 @@ function valley(uniforms,small) {
   const count=small?380:650, levels=small?42:80;
   const vertices=[],index=[];
   for(let j=0;j<=levels;j++) {
-    const v=j/levels, radius=89+485*v;
+    const v=j/levels, radius=181+408*v;
     for(let k=0;k<count;k++){
       const k1=(k+1)%count;
       const a=k*TAU/count;
-      const x=Math.cos(a)*radius,y=Math.sin(a)*radius;
+      const x=Math.cos(a)*radius,y=Math.sin(a)*radius-26;
       let height=0;
       for(let i=0;i<6;i++){
         const f=2**i;
@@ -448,28 +453,34 @@ function valley(uniforms,small) {
 
 function swifts(uniforms) {
   const rand = randomSource(981);
-  const shape=[],swarm=[];
+  const shape=[],swarm=[],origin=[];
   // Forked tails and swept, hinged wings.
-  for(let i=0;i<23;i++) {
+  for(let i=0;i<49;i++) {
     const seed=[rand()*TAU,20+rand()*32,15+rand()*19,.098+rand()*.075];
     for(const side of [-1,1]) {
       shape.push(.16,0,0,-.23,side*.085,0,-.045,0,.062,
                  .066,0,.04,-.092,side*.46,0,-.175,side*.143,0,
                  -.092,side*.46,0,-.33,side*.68,0,-.175,side*.143,0);
-      for(let j=0;j<9;j++)swarm.push(...seed);
+      for(let j=0;j<9;j++){
+        swarm.push(...seed);
+        origin.push(...(i<20?[0,0]:i<32?[0,-90]:i<40?[-83,-12]:[83,-12]));
+      }
     }
   }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(shape,3));
   geo.setAttribute('bird',new T.Float32BufferAttribute(swarm,4));
+  geo.setAttribute('origin',new T.Float32BufferAttribute(origin,2));
   const birds=new T.Mesh(geo,new T.ShaderMaterial({
     uniforms,side:T.DoubleSide,
     vertexShader:`
       attribute vec4 bird;
+      attribute vec2 origin;
       uniform float clock;
       void main(){
         float a=bird.x+bird.w*clock;
         vec3 center=vec3(cos(a)*bird.y,sin(a)*bird.y,bird.z+sin(a*4.)*2.7);
+        center.xy+=origin;
         float stroke=.88*sin(a*84.)*smoothstep(-.68,.43,sin(a*7.))-.15;
         vec3 p=position;
         p.z+=sin(stroke)*abs(p.y);
@@ -564,7 +575,8 @@ function finishFor(kind, color, glow, w, d, h) {
     const name=kind.slice(2).toLowerCase();
     if(name.startsWith('human'))return [glow,9,0,0];
     if(name.startsWith('cloth'))return [glow,10,0,0];
-    if(name.startsWith('leaf'))return [glow,7,0,1.33];
+    if(name.startsWith('leaf'))return [glow,7,0,.92];
+    if(name.startsWith('petal'))return [glow,11,0,.0];
     if(name.startsWith('plaster')||name.startsWith('stucco'))return [glow,6,0,2.7];
     if(name.startsWith('stone'))return [glow,1,0,.36];
     if(name.startsWith('brick'))return [glow,1,0,.9];
@@ -641,6 +653,32 @@ function geometryFor(shape,source,low=false) {
   if(shape==='cone')return new T.ConeGeometry(.5,1,low?10:16).rotateX(Math.PI/2);
   return new T.SphereGeometry(.5,low?8:10,low?5:7).rotateX(Math.PI/2);
 }
+// Feet stay attached to a common moving root. The phase, speed and
+// turning points are shared by every limb of each crowd member.
+function pedestrian(row) {
+  const [,x,y,z,w,d,h,,,,,,,tag]=row;
+  const [,length,angle,speed,phase,limb]=tag.split(':');
+  const heading=Number(angle)*radians, run=Number(length);
+  const dx=Math.cos(heading)*run, dy=Math.sin(heading)*run;
+  const sign=limb==='l'||limb==='b'?1:limb==='r'||limb==='a'?-1:0;
+  const pivot=limb==='l'||limb==='r'?.86:1.39;
+  const joint=new T.Matrix4(), move=new T.Matrix4();
+  const size=new T.Vector3(w,d,h);
+  return function pose(matrix,time) {
+    const clock=time+Number(phase);
+    const progress=clock*Number(speed)/run, walk=Math.sin(progress);
+    const stride=Math.sin(clock*6.);
+    matrix.makeRotationZ(heading+(Math.cos(progress)<0?Math.PI:0));
+    matrix.setPosition(x+dx*walk,y+dy*walk,z+.022*Math.abs(stride));
+    if(sign){
+      matrix.multiply(move.makeTranslation(0,0,pivot))
+            .multiply(joint.makeRotationY(17*radians*sign*stride))
+            .multiply(move.makeTranslation(0,0,-pivot));
+    }
+    matrix.scale(size);
+    return matrix;
+  };
+}
 function batch(rows,shape,material,dynamic,source) {
   const geo = geometryFor(shape,source);
   if(!geo.getAttribute('paint')){
@@ -656,15 +694,17 @@ function batch(rows,shape,material,dynamic,source) {
     const [,x,y,z,w,d,h,color,yaw,pitch,roll,,glow,tag]=row;
     const pose = new T.Matrix4().makeRotationFromEuler(new T.Euler(roll*radians,pitch*radians,yaw*radians,'ZYX'));
     pose.scale(new T.Vector3(w,d,h)).setPosition(x,y,z);
-    parts.push({pose, color:new T.Color().fromArray(rgba(color)), finish:finishFor(shape,color,glow,w,d,h),tag});
+    const walk=tag.startsWith('walk:')?pedestrian(row):null;
+    parts.push({pose,walk,color:new T.Color().fromArray(rgba(color)), finish:finishFor(shape,color,glow,w,d,h),tag});
   }
-  function update(lookup) {
+  function update(lookup,time) {
     let index = 0;
     const tmp = new T.Matrix4();
     for(const piece of parts) {
-      const transform = lookup.get(piece.tag);
-      if(dynamic && !transform) continue;
-      mesh.setMatrixAt(index,transform ? tmp.multiplyMatrices(transform,piece.pose):piece.pose);
+      const transform = lookup?.get(piece.tag);
+      if(dynamic && !transform && !piece.walk) continue;
+      mesh.setMatrixAt(index,piece.walk ? piece.walk(tmp,time) :
+        transform ? tmp.multiplyMatrices(transform,piece.pose) : piece.pose);
       mesh.setColorAt(index,piece.color);
       finish.setXYZW(index,...piece.finish);
       index++;
@@ -780,23 +820,25 @@ function actorRenderer() {
 // The masonry never moves, so a single depth capture gives distant shadows
 // the same quality as nearby ones without adding a second pass every frame.
 function captureSun(renderer,scene,uniforms) {
-  const camera = new T.OrthographicCamera(-90,90,90,-90,1,360);
-  camera.position.copy(sun).multiplyScalar(180);
+  const camera = new T.OrthographicCamera(-164,164,164,-164,1,560);
+  camera.position.copy(sun).multiplyScalar(280);
+  camera.position.y-=29;
   camera.position.z+=11;
   camera.up.set(0,0,1);
-  camera.lookAt(0,0,11);
+  camera.lookAt(0,-29,11);
   camera.updateMatrixWorld();
   uniforms.sunClip.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-  const target = new T.WebGLRenderTarget(2048,2048);
-  target.depthTexture = new T.DepthTexture(2048,2048,T.UnsignedIntType);
+  const resolution = uniforms.shadowResolution.value;
+  const target = new T.WebGLRenderTarget(resolution,resolution);
+  target.depthTexture = new T.DepthTexture(resolution,resolution,T.UnsignedIntType);
   const onlyDepth = new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide});
   scene.overrideMaterial = onlyDepth;
   renderer.setRenderTarget(target);
   renderer.render(scene,camera);
   // Second orthographic capture measures shelter from indirect skylight.
-  const overhead=new T.OrthographicCamera(-82,82,82,-82,1,160);
-  overhead.position.set(0,0,95);
-  overhead.lookAt(0,0,0);
+  const overhead=new T.OrthographicCamera(-140,140,140,-140,1,160);
+  overhead.position.set(0,-26,95);
+  overhead.lookAt(0,-26,0);
   const roofline = new T.WebGLRenderTarget(1024,1024);
   roofline.depthTexture = new T.DepthTexture(1024,1024,T.UnsignedIntType);
   renderer.setRenderTarget(roofline);
@@ -811,20 +853,21 @@ function captureSun(renderer,scene,uniforms) {
 
 // Shade contacts using opposing depth samples. Opposite pairs cancel the
 // first-order slope of the plaza and keep wide flat surfaces clean.
-function filmPass(renderer,camera) {
+function filmPass(renderer,camera,world,meshes,uniforms,software) {
   const frame=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false});
   frame.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
   const screen=new T.Scene();
   const pixel=new T.Vector2(1,1);
+  const water=waterLayer(renderer,camera,world,meshes,frame,pixel,uniforms,software);
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms:{
       clip:{value:new T.Vector2(camera.near,camera.far)},
-      px:{value:pixel}, picture:{value:frame.texture}, depth:{value:frame.depthTexture}
+      liquid:{value:water.target.texture},px:{value:pixel}, picture:{value:frame.texture}, depth:{value:frame.depthTexture}
     },
     depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 st; void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`
-      uniform sampler2D picture,depth;
+      uniform sampler2D picture,depth,liquid;
       uniform vec2 clip,px;
       varying vec2 st;
       float depthAt(vec2 uv) {
@@ -862,6 +905,8 @@ function filmPass(renderer,camera) {
           bloom+=max(vec3(0.),texture2D(picture,st+delta).rgb-.76);
         }
         c+=bloom*.065;
+        vec4 surface=texture2D(liquid,st);
+        c=mix(c,surface.rgb,surface.a);
         vec2 lens=st-.5;
         c=(c-.395)*1.084+.42;
         c*=1.019-.54*dot(lens,lens);
@@ -876,15 +921,18 @@ function filmPass(renderer,camera) {
     draw(scene){
       renderer.setRenderTarget(frame);
       renderer.render(scene,camera);
+      water.draw();
       renderer.setRenderTarget(null);
       renderer.render(screen,camera);
     },
     resize(w,h){
       frame.setSize(w,h);
+      water.target.setSize(w,h);
       pixel.set(1/w,1/h);
     },
     dispose(){
       frame.dispose();
+      water.dispose();
       quad.material.dispose();
       quad.geometry.dispose();
     }
@@ -897,7 +945,7 @@ function foliage(rows,uniforms,small) {
   const rand=randomSource(6813), points=[],colors=[];
   const q=new T.Quaternion(), p=new T.Vector3(), n=new T.Vector3(), s=new T.Vector3();
   for(const [kind,x,y,z,w,d,h,hex,rz,ry,rx,,,,] of rows){
-    if(kind!=='ball' || Math.max(Math.abs(x),Math.abs(y))>68 || !['#254536','#507542','#98a15b'].includes(hex))continue;
+    if(kind!=='ball' || Math.max(Math.abs(x),Math.abs(y))>132 || !['#254536','#507542','#98a15b'].includes(hex))continue;
     const count=Math.ceil(Math.min(510,26+94*h*w)*(small?.46:1));
     const c=rgba(hex);
     q.setFromEuler(new T.Euler(rx*radians,ry*radians,rz*radians,'ZYX'));
@@ -949,6 +997,7 @@ export function createView(canvas,world,meshes={}) {
   const scene = new T.Scene();
   const surfaces = new T.Scene();
   const uniforms = {
+    shadowResolution:{value:software?2048:Math.min(renderer.capabilities.maxTextureSize,4096)},
     scanned:{value:false},clock:{value:0},pixels:{value:1},sunrise:{value:0},sunDir:{value:sun},
     sunClip:{value:new T.Matrix4()},skyDepth:{value:null},shadeMap:{value:null},
     patina:{value:makePatina()},lightMap:{value:makeLightField(world)},
@@ -959,12 +1008,13 @@ export function createView(canvas,world,meshes={}) {
   const bins = new Map(), conditions=new Map();
   for(const row of world) {
     const [kind,x,y,,,,,,,,,,,tag]=row;
-    if(kind==='light') continue;
-    if(!tag && Math.max(Math.abs(x),Math.abs(y))>94 && !(Math.abs(x)<30&&y>=110&&y<=145)) continue;
+    if(kind==='light'||isWater(row)) continue;
+    if(!tag && Math.max(Math.abs(x),Math.abs(y))>=160) continue;
     let group;
     if(!tag) group=kind.startsWith('m:') ? 'custom' : 's'+Math.round(x/36)+','+Math.round(y/36);
     else if(tag[0]==='p') group='player';
     else if(tag==='car') group=tag;
+    else if(tag.startsWith('walk:'))group='crowd';
     else {
       group='devices';
       if(!conditions.has(tag)){
@@ -972,11 +1022,11 @@ export function createView(canvas,world,meshes={}) {
         conditions.set(tag,{mode:tag[0],slot,val});
       }
     }
-    const key=group+'/'+kind;
+    const key=group+'/'+kind+(group==='crowd'?'/'+Math.round(x/58)+','+Math.round(y/58):'');
     if(!bins.has(key)) bins.set(key,{group,kind,rows:[]});
     bins.get(key).rows.push(row);
   }
-  const moving={player:[],car:[],devices:[]};
+  const moving={player:[],car:[],devices:[],crowd:[]};
   for(const {group,kind,rows} of bins.values()){
     const animated = !!moving[group];
     const source = meshes[kind];
@@ -990,7 +1040,7 @@ export function createView(canvas,world,meshes={}) {
   const shade = captureSun(renderer,surfaces,uniforms);
   scene.add(surfaces,swifts(uniforms),valley(uniforms,software),skyDome(uniforms),pollen(uniforms,software?360:670),lanternBlooms(world,uniforms));
   scene.add(foliage(world,uniforms,software));
-  const film=filmPass(renderer,camera);
+  const film=filmPass(renderer,camera,world,meshes,uniforms,software);
   const poseActor = actorRenderer();
   const origin = new T.Matrix4(), lift = new T.Matrix4();
   const devices = new Map(),cars=new Map([['car',lift]]);
@@ -1036,6 +1086,7 @@ export function createView(canvas,world,meshes={}) {
       for(const update of moving.car) update(cars);
       lastLift=t;
     }
+    for(const update of moving.crowd)update(null,time);
     const motion = poseActor(actor,time,Math.min(.12,dt||0));
     for(const update of moving.player) update(motion);
     if(actor) uniforms.player.value.set(actor.x,actor.y,actor.z);

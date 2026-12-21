@@ -58,7 +58,15 @@ class Form:
         self.loft(rings)
         if cap:
             for ring in (rings[0][::-1],rings[-1]):
-                self.face([self.p[i] for i in ring])
+                if not ripple:
+                    self.face([self.p[i] for i in ring])
+                else:
+                    # A radial fan is valid even when the flutes make the rim
+                    # slightly concave in plan.
+                    ids=self.loop([self.p[i] for i in ring])
+                    center=self.vert((x,y,self.p[ring[0]][2]))
+                    for i,v in enumerate(ids):
+                        self.i.append((center,v,ids[(i+1)%n]))
 
     def branch(self, start, end, r, q, col, n=5):
         x,y,z=(e-s for e,s in zip(end,start))
@@ -160,7 +168,7 @@ def _arch(f,thin,filled):
                  (1-.556*k,.442,RIM),(1+.488*k,.442,WHITE),
                  (1+.56*k,.503,RIM),(1+.674*k,.554,WHITE),
                  (1+.901*k,.554,WHITE),(1+k,.495,RIM),(1+k,.383,SHADE)]
-        for lower,upper in ((0,3),(3,6),(6,9),(9,11)):
+        for lower,upper in ((0,1),(1,2),(2,3),(3,5),(5,7),(7,8),(8,10)):
             part=profile[lower:upper+1]
             f.loft([ring(r,side*y,c) for r,y,c in part],False,side>0)
         if filled:

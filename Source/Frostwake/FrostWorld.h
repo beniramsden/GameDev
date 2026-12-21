@@ -6,6 +6,7 @@
 #include "FrostWorld.generated.h"
 
 class UInstancedStaticMeshComponent;
+class UBoxComponent;
 
 // This rig only animates the model. UE's replicated capsule is always authoritative.
 UCLASS()
@@ -51,6 +52,27 @@ private:
         int32 Value;
     };
     TArray<FCondition> Conditions;
+
+    struct FGate
+    {
+        TWeakObjectPtr<UBoxComponent> Block;
+        int32 Bit;
+    };
+    TArray<FGate> Gates;
+    int32 OpenGates = -1;
+
+    struct FWalker
+    {
+        TWeakObjectPtr<USceneComponent> Joint;
+        FVector Center;
+        FVector Along;
+        double Heading;
+        double Rate;
+        double Phase;
+        double Swing;
+    };
+    TArray<FWalker> Walkers;
+    void AnimateCitizens();
 
     UPROPERTY(Transient)
     TObjectPtr<USceneComponent> Cars;

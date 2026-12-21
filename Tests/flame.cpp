@@ -9,7 +9,7 @@ namespace FL = Frost::Flame;
 struct Trial
 {
     int state[Frost::Size] = {};
-    float xy[4] = {-56,-4.5f,-44,4.5f};
+    float xy[4] = {-101,-4.5f,-89,4.5f};
     bool trace;
     Trial(int seed, bool log=false) : trace(log)
     {
@@ -28,20 +28,20 @@ struct Trial
         for(int i=0;i<9;++i)
         {
             int which=i%2;
-            xy[2*which]=-53.f+3*(i%3);
+            xy[2*which]=-98.f+3*(i%3);
             xy[2*which+1]=-4.37f+3*(i/3);
             const int turn=(answer%3+3-state[FL::Glass+i])%3;
             if (turn) step(which,130+i,turn==1?1:-1);
             answer/=3;
         }
-        xy[0]=-56;xy[1]=-4.5f;xy[2]=-44;xy[3]=4.5f;
+        xy[0]=-101;xy[1]=-4.5f;xy[2]=-89;xy[3]=4.5f;
         assert(step(0,139,1)==FL::Hold);
         assert(step(1,140,1)==FL::Sent);
         assert(state[0]&FL::Cloister);
     }
     void solveGlass()
     {
-        xy[0]=46;xy[1]=-2.4f;xy[2]=54;xy[3]=-2.4f;
+        xy[0]=91;xy[1]=-2.4f;xy[2]=99;xy[3]=-2.4f;
         assert(step(0,141,1)==FL::Join);
         assert(step(1,142,1)==FL::Fire);
         for (int i=0;i<6;++i)
@@ -114,7 +114,7 @@ int main(int argc,char** argv)
     assert(variants==4);
     Trial t(4);
     int* s=t.state;
-    t.xy[0]=46;t.xy[1]=-2;t.xy[2]=54;t.xy[3]=-2;
+    t.xy[0]=91;t.xy[1]=-2;t.xy[2]=99;t.xy[3]=-2;
     assert(t.step(0,141,1)==FL::Join);
     assert(t.step(0,142,1)==FL::Partner);
     assert(t.step(1,142,1)==FL::Fire);
@@ -122,7 +122,7 @@ int main(int argc,char** argv)
     assert(s[FL::Failure]==1 && !s[FL::Step]);
     assert(t.step(0,141,1)==FL::Join);
     assert(t.step(1,142,1)==FL::Fire);
-    t.xy[0]=52;t.step();
+    t.xy[0]=97;t.step();
     assert(s[FL::Failure]==3 && !s[FL::Countdown]);
     t.solveGlass();
     t.solveCloister(cache[s[FL::GoldGate]]);

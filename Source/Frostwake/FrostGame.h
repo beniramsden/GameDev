@@ -49,6 +49,7 @@ private:
     int32 WatchSeed = 0;
     int32 LastMask = 0;
     int32 LastCars = 0;
+    double RetryAt = 0.;
 };
 
 UCLASS()
@@ -80,8 +81,8 @@ private:
     int32 LastBell = -1;
     int32 LastBits = -1;
     float Cadence = 0;
-    float LastUse = -10;
-    float LastRecall = -10;
+    double LastUse = -10.;
+    double LastRecall = -10.;
     float Stride = 0;
     void Walk(float Value);
     void Strafe(float Value);
@@ -105,6 +106,12 @@ private:
     bool bCheckedSave = false;
     int32 SavedCount = 0;
     double JoinTime = -100;
+    double BriefUntil = 0.;
+    int32 LastChapter = 0;
+    int32 Selection = -1;
+    int32 Tracking = -1;
+    void Paragraph(const FString& Text, float X, float Y, float Width, float Scale, FLinearColor Color);
+    void Diamond(float X, float Y, float Size, FLinearColor Color);
     void Lobby(APlayerController* PC, float W, float H);
     void Chart(const AFrostWarden* Me, const AFrostState* GS, float W, float H);
     void Label(const FString& Text, float X, float Y, float Scale, FLinearColor Color, bool Center = false);

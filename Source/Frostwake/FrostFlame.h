@@ -89,7 +89,7 @@ inline bool within(const float* xy, int slot, float x, float y)
 
 inline bool atIris(const float* xy, int slot, int side)
 {
-    return side == 1 ? within(xy,slot,-56,-3) : within(xy,slot,-44,3);
+    return side == 1 ? within(xy,slot,-101,-3) : within(xy,slot,-89,3);
 }
 
 inline int goal(const int* s)
@@ -104,8 +104,8 @@ inline void tick(int* s, const float* xy)
 {
     if (s[FlashClock] && (!--s[FlashClock] || !atIris(xy,s[Signaller]-1,s[Iris]))) dropIris(s);
     if (s[0] & Glassworks) return;
-    if ((s[Fireman] && !within(xy,s[Fireman]-1,46,-1)) ||
-        (s[Blower] && !within(xy,s[Blower]-1,54,-1)))
+    if ((s[Fireman] && !within(xy,s[Fireman]-1,91,-1)) ||
+        (s[Blower] && !within(xy,s[Blower]-1,99,-1)))
     {
         rest(s);
         s[Failure]=3;

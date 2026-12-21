@@ -75,11 +75,47 @@ namespace
             XY[2*K+1]=float(It->GetActorLocation().X*.01);
         }
     }
-    FVector StartPoint(int32 Index) { return FVector(-4000,Index ? 100 : -100,100); }
+    FVector StartPoint(int32 Index) { return FVector(-11000,Index ? 100 : -100,100); }
     const FLinearColor Paper(.91f,.9f,.80f);
     const FLinearColor Amber(1.f,.63f,.24f);
     const FLinearColor Jade(.37f,.94f,.86f);
     const FLinearColor Ink(.009f,.022f,.038f,.94f);
+    const FLinearColor Faded(.48f,.52f,.50f);
+    const FLinearColor Engraved(.25f,.19f,.11f,.96f);
+    const FLinearColor Slate(.028f,.055f,.068f,.98f);
+    struct FPassage
+    {
+        int32 Bit;
+        float East;
+        float North;
+        const TCHAR* Name;
+    };
+    constexpr FPassage PassageList[] = {
+        {1,0,-58,TEXT("Southgate")},
+        {2,-65,0,TEXT("West Canal")},
+        {4,65,0,TEXT("East Canal")},
+        {8,-32,12,TEXT("High Ward")},
+        {8,0,19,TEXT("High Ward")},
+        {8,32,12,TEXT("High Ward")},
+        {16,0,31,TEXT("The Crossing")}
+    };
+    FString GateHint(int32 Bit)
+    {
+        switch (Bit)
+        {
+            case 1: return TEXT("Repair the Foundry and the Belfry.");
+            case 2: return TEXT("Restore Signal Court and the Millpond.");
+            case 4: return TEXT("Restore Signal Court and Twin Slip.");
+            case 8: return TEXT("Finish the Commons and both Canal Wards.");
+            case 16: return TEXT("Gather the last four records in the High Ward.");
+            default: return FString();
+        }
+    }
+    FString ChapterTitle(int32 Chapter)
+    {
+        const FString Name=UTF8_TO_TCHAR(Frost::Campaign::chapterName(Chapter));
+        return Chapter<=5 ? FString::Printf(TEXT("%02d   /   %s"),Chapter,*Name) : Name;
+    }
     FString CoatName(int32 Slot) { return Slot == 0 ? TEXT("EMBER") : TEXT("FROST"); }
     FLinearColor Tint(int32 Slot) { return Slot == 0 ? Amber : Jade; }
 }
@@ -203,9 +239,16 @@ void AFrostState::CheckpointIfChanged()
     if (!HasAuthority() || GetNetMode()!=NM_ListenServer || Gears.Num()!=Frost::Size ||
         !Gears[0] || (LastMask==Gears[0] && LastCars==Gears[6])) return;
     // At most one small write per restored system or safely secured car.
+    if (Fortress) Fortress->ApplyState(Gears.GetData());
+    if (GetWorld()->GetTimeSeconds() < RetryAt) return;
+    bSaveFailed=!WriteWatch(Gears.GetData(),WatchSeed);
+    if (bSaveFailed)
+    {
+        RetryAt=GetWorld()->GetTimeSeconds()+5.;
+        return;
+    }
     LastMask=Gears[0];
     LastCars=Gears[6];
-    bSaveFailed=!WriteWatch(Gears.GetData(),WatchSeed);
 }
 void AFrostState::Tick(float DeltaSeconds)
 {
@@ -228,6 +271,8 @@ AFrostWarden::AFrostWarden()
 {
     PrimaryActorTick.bCanEverTick = true;
     bReplicates = true;
+    // Partners can stand at opposite ends of the 230 m wide map.
+    bAlwaysRelevant = true;
     bUseControllerRotationYaw = true;
     GetCapsuleComponent()->InitCapsuleSize(34,91);
     // Wardens may pass on narrow paths. Solid scenery still blocks both capsules.
@@ -363,7 +408,7 @@ void AFrostWarden::Sound(float Hz)
 void AFrostWarden::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (HasAuthority() && (GetActorLocation().Z < -50 || FMath::Abs(GetActorLocation().X)>6000 || FMath::Abs(GetActorLocation().Y)>6700))
+    if (HasAuthority() && (GetActorLocation().Z < -50 || GetActorLocation().X>5900 || GetActorLocation().X < -12300 || FMath::Abs(GetActorLocation().Y)>11600))
     {
         if (GetWorld()->GetTimeSeconds()-LastRecall>1.f && Slot>=0)
         {
@@ -400,6 +445,36 @@ void AFrostHUD::Label(const FString& Text, float X, float Y, float Scale, FLinea
     }
     DrawText(Text,FLinearColor(0,0,0,.75f),X+1,Y+1,Font,Scale);
     DrawText(Text,Color,X,Y,Font,Scale);
+}
+
+void AFrostHUD::Paragraph(const FString& Text,float X,float Y,float Width,float Scale,FLinearColor Color)
+{
+    TArray<FString> Words;
+    Text.ParseIntoArrayWS(Words);
+    FString Line;
+    for (const FString& Word : Words)
+    {
+        const FString Next=Line.IsEmpty() ? Word : Line+TEXT(" ")+Word;
+        float Measured=0.f, TextHeight=0.f;
+        GetTextSize(Next,Measured,TextHeight,GEngine->GetMediumFont(),Scale);
+        if (Measured>Width && !Line.IsEmpty())
+        {
+            Label(Line,X,Y,Scale,Color);
+            Line=Word;
+            Y+=24.f*Scale;
+        }
+        else Line=Next;
+    }
+    if (!Line.IsEmpty()) Label(Line,X,Y,Scale,Color);
+}
+
+void AFrostHUD::Diamond(float X,float Y,float Size,FLinearColor Color)
+{
+    const float Weight=FMath::Max(1.f,Size*.21f);
+    DrawLine(X-Size,Y,X,Y-Size,Color,Weight);
+    DrawLine(X,Y-Size,X+Size,Y,Color,Weight);
+    DrawLine(X+Size,Y,X,Y+Size,Color,Weight);
+    DrawLine(X,Y+Size,X-Size,Y,Color,Weight);
 }
 
 void AFrostHUD::Panel(const FString& Title,const FString& Text,float ScreenWidth,float Bottom)
@@ -480,44 +555,116 @@ void AFrostHUD::Lobby(APlayerController* PC,float W,float H)
 
 void AFrostHUD::Chart(const AFrostWarden* Me,const AFrostState* GS,float W,float H)
 {
-    const float S=FMath::Min(W/1280,H/760);
-    const float X=W*.5f, Y=H*.5f;
-    DrawRect(Ink,X-612*S,Y-340*S,1224*S,680*S);
-    Label(TEXT("V E S P E R A     /     W A T C H   R E G I S T E R"),X,Y-313*S,1.55f*S,Amber,true);
-    Label(TEXT("NORTH"),X,Y-252*S,S,Paper,true);
-    const int32 Mask=GS->Gears[0];
-    const Frost::Campaign::District* Nearest=nullptr;
-    double Best=1.e12;
-    for (const auto& Site:Frost::Campaign::Sites)
+    const float S=FMath::Min(W/1440.f,H/900.f);
+    const float Left=(W-1440.f*S)*.5f, Top=(H-900.f*S)*.5f;
+    const auto X=[=](float East){return Left+(480.f+East*3.78f)*S;};
+    const auto Y=[=](float North){return Top+(326.f-North*3.78f)*S;};
+    const int32* G=GS->Gears.GetData();
+    const int32 Chapter=Frost::Campaign::chapter(G);
+    const int32 Count=int32(UE_ARRAY_COUNT(Frost::Campaign::Sites));
+    APlayerController* PC=GetOwningPlayerController();
+
+    if (Selection<0)
     {
-        const float A=X+Site.east*9.55f*S, B=Y-Site.north*5.1f*S;
-        const FLinearColor Shade=(Site.bit&Mask)?Jade:Paper;
-        DrawRect(Shade,A-4*S,B-4*S,8*S,8*S);
-        Label(UTF8_TO_TCHAR(Site.name),A,B+10*S,1.04f*S,Shade,true);
-        const double Range=FVector::Dist2D(Me->GetActorLocation(),FVector(100*Site.north,100*Site.east,0));
-        if (Range<Best) {Best=Range; Nearest=&Site;}
+        double Best=1.e12;
+        for (int32 I=0;I<Count;++I)
+        {
+            const auto& Site=Frost::Campaign::Sites[I];
+            const double Range=FVector::Dist2D(Me->GetActorLocation(),FVector(100*Site.north,100*Site.east,0));
+            if (Range<Best) { Best=Range; Selection=I; }
+        }
     }
+    if (PC->WasInputKeyJustPressed(EKeys::Left) || PC->WasInputKeyJustPressed(EKeys::Q))
+        Selection=(Selection+Count-1)%Count;
+    if (PC->WasInputKeyJustPressed(EKeys::Right) || PC->WasInputKeyJustPressed(EKeys::E))
+        Selection=(Selection+1)%Count;
+    if (PC->WasInputKeyJustPressed(EKeys::Enter))
+        Tracking=Tracking==Selection ? -1 : Selection;
+
+    DrawRect(Ink,0,0,W,H);
+    DrawRect(Slate,Left+24*S,Top+24*S,912*S,852*S);
+    DrawRect(Slate,Left+944*S,Top+24*S,472*S,852*S);
+    Label(TEXT("V E S P E R A     /     T O W N   C H A R T"),Left+54*S,Top+45*S,1.18f*S,Amber);
+    Label(TEXT("NORTH"),X(0),Top+50*S,S,Paper,true);
+    DrawLine(X(0),Top+75*S,X(0),Top+95*S,Amber,2*S);
+    Diamond(X(0),Top+75*S,4*S,Amber);
+    const auto District=[&](float West,float North,float East,float South,bool bOpen)
+    {
+        DrawRect(bOpen ? FLinearColor(.076f,.116f,.12f) : FLinearColor(.024f,.041f,.05f),
+            X(West),Y(North),X(East)-X(West),Y(South)-Y(North));
+        DrawLine(X(West),Y(North),X(East),Y(North),Engraved,2*S);
+        DrawLine(X(West),Y(South),X(East),Y(South),Engraved,2*S);
+        DrawLine(X(West),Y(North),X(West),Y(South),Engraved,2*S);
+        DrawLine(X(East),Y(North),X(East),Y(South),Engraved,2*S);
+    };
+    District(-65,-58,65,-122,true);
+    District(-65,12,65,-58,(G[216]&1)!=0);
+    District(-115,32,-65,-32,(G[216]&2)!=0);
+    District(65,32,115,-32,(G[216]&4)!=0);
+    District(-65,58,65,12,(G[216]&8)!=0);
+    District(-16,19,16,12,(G[216]&1)!=0);
+    District(-11,58,11,31,(G[216]&16)!=0);
+
+    for (const FPassage& Gate : PassageList)
+    {
+        const float A=X(Gate.East), B=Y(Gate.North);
+        const bool bOpen=(G[216]&Gate.Bit)!=0;
+        const bool bSide=Gate.Bit==2 || Gate.Bit==4;
+        DrawRect(bOpen ? Jade : Amber,A-(bSide?2.f:10.f)*S,B-(bSide?10.f:2.f)*S,
+            (bSide?4.f:20.f)*S,(bSide?20.f:4.f)*S);
+        if (!bOpen) Diamond(A,B,6*S,Amber);
+    }
+
     for (const auto& P:FrostLayout::All)
     {
         if (P.Id>7 && (P.Id<51 || P.Id>56)) continue;
-        const float A=X+float(P.X)*9.55f*S, B=Y-float(P.Y)*5.1f*S;
-        DrawRect(Amber,A-1.5f*S,B-1.5f*S,3*S,3*S);
-        if (P.Id<=7) Label(UTF8_TO_TCHAR(P.Title),A,B+5*S,.77f*S,Amber,true);
+        const float A=X(float(P.X)), B=Y(float(P.Y));
+        const float Radius=P.Id<=7 ? 3.f*S : 1.7f*S;
+        DrawRect(P.Id<=7 ? Paper : Faded,A-Radius,B-Radius,2*Radius,2*Radius);
+    }
+    for (int32 I=0;I<Count;++I)
+    {
+        const auto& Site=Frost::Campaign::Sites[I];
+        const float A=X(float(Site.east)), B=Y(float(Site.north));
+        const int32 Key=Frost::Campaign::required(Site.bit);
+        const bool bLocked=Key && !(Key&G[216]);
+        const FLinearColor Color=(Site.bit&G[0]) ? Jade : bLocked ? Faded : Paper;
+        const float Offset=Site.bit==32 || Site.bit==256 || Site.bit==512 ? -28.f : 10.f;
+        Diamond(A,B,5.6f*S,Color);
+        if (Selection==I) Diamond(A,B,10.f*S,Amber);
+        if (Tracking==I) DrawRect(Amber,A-2.4f*S,B-2.4f*S,4.8f*S,4.8f*S);
+        Label(UTF8_TO_TCHAR(Site.name),A,B+Offset*S,.92f*S,Selection==I ? Amber : Color,true);
     }
     for (TActorIterator<AFrostWarden> It(GetWorld());It;++It)
     {
+        if (It->Slot<0) continue;
         const FVector Pos=It->GetActorLocation();
-        const float A=X+float(Pos.Y)*.0955f*S, B=Y-float(Pos.X)*.051f*S;
+        const float A=X(float(Pos.Y*.01)), B=Y(float(Pos.X*.01));
         const float Rad=float(It->GetActorRotation().Yaw)*PI/180.f;
-        DrawRect(Tint(It->Slot),A-6*S,B-6*S,12*S,12*S);
-        DrawLine(A,B,A+FMath::Sin(Rad)*20*S,B-FMath::Cos(Rad)*20*S,Paper,2*S);
+        DrawRect(Ink,A-7*S,B-7*S,14*S,14*S);
+        DrawRect(Tint(It->Slot),A-5*S,B-5*S,10*S,10*S);
+        DrawLine(A,B,A+FMath::Sin(Rad)*17*S,B-FMath::Cos(Rad)*17*S,Paper,2*S);
     }
-    if (Nearest)
-    {
-        const FString Body=UTF8_TO_TCHAR((Nearest->bit&Mask)?Nearest->evidence:Nearest->mission);
-        Label(Body,X,Y+247*S,.87f*S,Paper,true);
-    }
-    Label(TEXT("Jade marks completed sites.   /   M to close"),X,Y+296*S,S,Jade,true);
+
+    const float Side=Left+976*S;
+    Label(TEXT("W A T C H   R E G I S T E R"),Side,Top+54*S,1.10f*S,Amber);
+    Label(ChapterTitle(Chapter),Side,Top+102*S,1.74f*S,Paper);
+    Paragraph(UTF8_TO_TCHAR(Frost::Campaign::story(Chapter)),Side,Top+159*S,400*S,1.05f*S,Paper);
+    DrawLine(Side,Top+363*S,Side+400*S,Top+363*S,Engraved,2*S);
+    const auto& Focus=Frost::Campaign::Sites[Selection];
+    const int32 Need=Frost::Campaign::required(Focus.bit);
+    const bool bLocked=Need && !(Need&G[216]);
+    const bool bDone=(Focus.bit&G[0])!=0;
+    Label(bDone ? TEXT("E V I D E N C E") : bLocked ? TEXT("G A T E   C L O S E D") : TEXT("O B J E C T I V E"),
+        Side,Top+391*S,.98f*S,bDone ? Jade : Amber);
+    Label(UTF8_TO_TCHAR(Focus.name),Side,Top+428*S,1.52f*S,Paper);
+    const FString Description=bLocked ? GateHint(Need) : FString(UTF8_TO_TCHAR(bDone ? Focus.evidence : Focus.mission));
+    Paragraph(Description,Side,Top+474*S,400*S,1.03f*S,Paper);
+    Label(TEXT("Q / E   Browse sites"),Side,Top+706*S,S,Paper);
+    Label(Tracking==Selection ? TEXT("Enter   Clear waypoint") : TEXT("Enter   Set waypoint"),Side,Top+746*S,S,Amber);
+    Label(TEXT("M   Close chart"),Side,Top+787*S,S,Paper);
+    Label(TEXT("Jade   Restored sites and open gates"),Left+54*S,Top+833*S,.95f*S,Jade);
+    Label(TEXT("Gold   Closed gates and selection"),Left+520*S,Top+833*S,.95f*S,Amber);
 }
 
 void AFrostHUD::DrawHUD()
@@ -537,14 +684,35 @@ void AFrostHUD::DrawHUD()
         return;
     }
     if (Me->bChart) { Chart(Me,GS,W,H); return; }
+    Selection=-1;
     const int32* G=GS->Gears.GetData();
-    DrawRect(Ink,20*S,20*S,349*S,74*S);
-    Label(FString::Printf(TEXT("%s    /    %d of 12    /    M   Map"),*CoatName(Me->Slot),Frost::Campaign::count(G[0])),35*S,30*S,1.19f*S,Tint(Me->Slot));
-    Label(GS->Online==2?TEXT("WASD   Move     E / Q   Operate     Esc   Leave"):TEXT("Waiting for a partner   /   UDP 7777"),35*S,64*S,.89f*S,Paper);
-    if (GS->bSaveFailed)
-        Label(TEXT("Checkpoint unavailable. Check disk access."),35*S,107*S,S,Amber);
+    const int32 Chapter=Frost::Campaign::chapter(G);
+    const double Now=GetWorld()->GetTimeSeconds();
+    if (Chapter!=LastChapter)
+    {
+        LastChapter=Chapter;
+        BriefUntil=Now+10.;
+    }
+    DrawRect(Ink,20*S,20*S,372*S,86*S);
+    DrawRect(Tint(Me->Slot),20*S,20*S,3*S,86*S);
+    Label(ChapterTitle(Chapter),36*S,29*S,1.24f*S,Amber);
+    Label(FString::Printf(TEXT("%s   /   %d of 12   /   M   Chart"),*CoatName(Me->Slot),Frost::Campaign::count(G[0])),
+        36*S,55*S,.96f*S,Tint(Me->Slot));
+    Label(GS->Online==2?TEXT("WASD   Move     E / Q   Operate     Esc   Leave"):TEXT("Waiting for a partner   /   UDP 7777"),36*S,80*S,.87f*S,Paper);
+    if (GS->bSaveFailed) Label(TEXT("Checkpoint unavailable. Check disk access."),35*S,114*S,S,Amber);
+
     static const TCHAR* Points[]={TEXT("N"),TEXT("NE"),TEXT("E"),TEXT("SE"),TEXT("S"),TEXT("SW"),TEXT("W"),TEXT("NW")};
-    Label(Points[(FMath::RoundToInt(PC->GetControlRotation().Yaw/45.)+8)&7],W*.5f,28*S,1.39f*S,Paper,true);
+    const double Yaw=PC->GetControlRotation().Yaw;
+    Label(Points[(FMath::RoundToInt(Yaw/45.)+8)&7],W*.5f,28*S,1.39f*S,Paper,true);
+    if (Tracking>=0)
+    {
+        const auto& Site=Frost::Campaign::Sites[Tracking];
+        const FVector D=FVector(Site.north,Site.east,0)*100.-Me->GetActorLocation();
+        const double Bearing=FMath::RadiansToDegrees(FMath::Atan2(D.Y,D.X));
+        const TCHAR* Heading=Points[(FMath::RoundToInt(Bearing/45.)+8)&7];
+        const FString Waypoint=FString::Printf(TEXT("%s   %s   %d m"),UTF8_TO_TCHAR(Site.name),Heading,int32(D.Size2D()*.01));
+        Label(Waypoint,W*.5f,62*S,S,Amber,true);
+    }
     const int32 Id=Me->Aim();
     DrawRect(Id>0?Amber:Paper,W*.5f-2*S,H*.5f-2*S,4*S,4*S);
     const bool End=G[1]>=150;
@@ -556,16 +724,36 @@ void AFrostHUD::DrawHUD()
     }
     else if (End)
     {
-        Title=TEXT("Twenty-seven voices   /   Vespera");
+        Title=TEXT("The Last Crossing");
         Body=UTF8_TO_TCHAR(Frost::Campaign::card(G,Me->Slot,-2));
     }
     else
     {
         Title=TEXT("The crossing");
         Body=UTF8_TO_TCHAR(Frost::Campaign::card(G,Me->Slot,-3));
-        if (Body.IsEmpty() && Me->GetActorLocation().X < -3600)
+        if (Body.IsEmpty())
+        {
+            const FVector Look=PC->GetControlRotation().Vector().GetSafeNormal2D();
+            for (const FPassage& Gate : PassageList)
+            {
+                const FVector D=FVector(Gate.North,Gate.East,0)*100.-Me->GetActorLocation();
+                if (D.Size2D()>710. || FVector::DotProduct(D.GetSafeNormal2D(),Look)<.30) continue;
+                const bool bOpen=(G[216]&Gate.Bit)!=0;
+                Title=FString(Gate.Name)+(bOpen ? TEXT("   /   Open") : TEXT("   /   Closed"));
+                Body=bOpen ? TEXT("The way is clear. Both wardens may pass.") : GateHint(Gate.Bit);
+                break;
+            }
+        }
+        if (Body.IsEmpty() && Me->GetActorLocation().X < -10600)
             Body=TEXT("Find Steward Mara on the left, just ahead.\nM   Open the register and town map.");
     }
     if (!Body.IsEmpty()) Panel(Title,Body,W,H-22*S);
-    if (Me->NoteTime>0 && !Me->Note.IsEmpty()) Panel(TEXT("Watch report"),Me->Note,W,205*S);
+    if (Me->NoteTime>0 && !Me->Note.IsEmpty()) Panel(TEXT("Watch report"),Me->Note,W,218*S);
+    else if (Now<BriefUntil && Id<0 && !End)
+    {
+        const float X=W-414*S;
+        DrawRect(Ink,X,20*S,394*S,213*S);
+        Label(ChapterTitle(Chapter),X+16*S,35*S,1.16f*S,Amber);
+        Paragraph(UTF8_TO_TCHAR(Frost::Campaign::story(Chapter)),X+16*S,75*S,362*S,.92f*S,Paper);
+    }
 }

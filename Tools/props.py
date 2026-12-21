@@ -16,18 +16,18 @@ EMBER, FROST, LIT = '#ff7f4d', '#6eddff', '#89ffd2'
 
 # Body colour, accessory colour, skin, hair, yaw.
 PEOPLE = (
-    ('Steward Mara', -5, -33, '#832a4e', '#e6b451', '#da9870', '#5c3b34', -54),
-    ('Smith Iva', -23, -23, RED, '#754632', '#9c6048', '#291f1f', -35),
-    ('Cantor Sol', 23, -23, BLUE, '#4270a8', '#dc9670', '#70402e', -135),
+    ('Steward Mara', -5, -103, '#832a4e', '#e6b451', '#da9870', '#5c3b34', -54),
+    ('Smith Iva', -23, -93, RED, '#754632', '#9c6048', '#291f1f', -35),
+    ('Cantor Sol', 23, -93, BLUE, '#4270a8', '#dc9670', '#70402e', -135),
     ('Porter Arno', -23, 23, '#416453', '#d98733', '#d69768', '#473738', -67),
     ('Surveyor Fen', 23, 23, TEAL, '#d19042', '#c07854', '#42342c', -120),
     ('Courier Pip', 5, 2, '#d7742d', RED, '#edaf83', '#7a462d', -144),
     ('Engineer Vesa', -10, 36, BLUE, '#906047', '#8b5342', '#29262b', -49),
 )
 
-PIPES = (('Ember', -34.4, -21.9), ('Frost', -29.6, -21.9))
-BELLS = (('Iron', 26.45, -21.4, '#637484'), ('Bronze', 29.95, -18.8, '#ba6a44'),
-         ('Brass', 34.05, -18.8, '#dea54b'), ('Silver', 37.55, -21.4, '#c2d4e0'))
+PIPES = (('Ember', -34.4, -91.9), ('Frost', -29.6, -91.9))
+BELLS = (('Iron', 26.45, -91.4, '#637484'), ('Bronze', 29.95, -88.8, '#ba6a44'),
+         ('Brass', 34.05, -88.8, '#dea54b'), ('Silver', 37.55, -91.4, '#c2d4e0'))
 BALLAST = (('Top', -35.2, 17.8, 2), ('Middle', -32, 17.3, 3), ('Bottom', -28.8, 17.8, 5))
 SCOPES = (('West', 28.5, 20), ('East', 35.5, 20))
 RELAYS = (('Fir', -12, -10, '#429478'), ('Mill', 0, -15, '#c19463'),
@@ -178,7 +178,7 @@ def cabinet(f, bit, half):
 
 
 def pipes(s):
-    f = Frame(s, -32, -17.71)
+    f = Frame(s, -32, -87.71)
     cabinet(f, 1, 2.392)
     for i, (_, x, y) in enumerate(PIPES):
         console(Frame(s, x, y), (RED, TEAL)[i], (EMBER, FROST)[i])

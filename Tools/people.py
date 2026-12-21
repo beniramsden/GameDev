@@ -559,6 +559,9 @@ def arm(m,who,sign,coat,accent,skin):
     if who==12 and sign>0:
         elbow=(.065,.269,1.122)
         wrist=(.19,.249,1.306)
+    if who==13:
+        elbow=(.052,sign*.277,1.081)
+        wrist=(.276,.308,1.124) if sign>0 else (.152,-.156,.987)
     # Velvet sleeves gathered at the cuff over a padded shoulder.
     outer=mix(shoulder,elbow,.56)
     def sleeves(p,a,j):

@@ -16,6 +16,7 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/GameStateBase.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -302,11 +303,11 @@ static void AddGeometry(AActor* Host, USceneComponent* Parent, FPalette& Palette
     }
 }
 
-static void AddCollision(AActor* Host, USceneComponent* Parent, const FPart& Part)
+static UBoxComponent* AddCollision(AActor* Host, USceneComponent* Parent, const FPart& Part)
 {
     // Analytic boxes match authored dimensions regardless of mesh pivot,
     // imported collision, rendering detail settings, or visibility changes.
-    auto* Block = Attach<UBoxComponent>(Host, Parent, true);
+    auto* Block = Attach<UBoxComponent>(Host, Parent, Part.Tag.IsEmpty());
     Block->SetCanEverAffectNavigation(false);
     Block->SetRelativeLocationAndRotation(Part.Center, Part.Rotation);
     Block->InitBoxExtent(Part.Size * 0.5);
@@ -314,6 +315,7 @@ static void AddCollision(AActor* Host, USceneComponent* Parent, const FPart& Par
     Block->SetGenerateOverlapEvents(false);
     Block->CanCharacterStepUpOn = Part.Center.Z + Part.Size.Z * 0.5 <= 1. ? ECB_Yes : ECB_No;
     Block->RegisterComponent();
+    return Block;
 }
 
 static void AddLantern(AActor* Host, USceneComponent* Parent, const FPart& Part)
@@ -347,17 +349,28 @@ void AFrostWorld::BeginPlay()
     const bool bRender = GetNetMode() != NM_DedicatedServer;
     USceneComponent* Origin = GetRootComponent();
     TMap<FString, TArray<const FPart*>> Groups;
+    TArray<const FPart*> Crowd;
     for (const FPart& Part : Parts())
     {
         if (Part.bSolid)
         {
-            AddCollision(this, Origin, Part);
+            UBoxComponent* Block = AddCollision(this, Origin, Part);
+            if (Part.Tag.StartsWith(TEXT("N216:")))
+            {
+                FGate& Gate = Gates.AddDefaulted_GetRef();
+                Gate.Block = Block;
+                Gate.Bit = FCString::Atoi(*Part.Tag.Mid(5));
+            }
         }
         if (bRender && !Part.Tag.StartsWith(TEXT("p"), ESearchCase::CaseSensitive))
         {
             if (Part.Shape == Light)
             {
                 AddLantern(this, Origin, Part);
+            }
+            else if (Part.Tag.StartsWith(TEXT("walk:")))
+            {
+                Crowd.Add(&Part);
             }
             else
             {
@@ -410,8 +423,59 @@ void AFrostWorld::BeginPlay()
             Parent->SetVisibility(false, true);
         }
     }
+    // One joint per moving submesh. All walkers share the static mesh and
+    // material caches above. Their timing comes from the session clock.
+    for (const FPart* Part : Crowd)
+    {
+        TArray<FString> Spec;
+        Part->Tag.ParseIntoArray(Spec, TEXT(":"), false);
+        if (Spec.Num()!=5 && Spec.Num()!=6) continue;
+        const double HalfLength = FCString::Atod(*Spec[1]);
+        if (HalfLength <= 0.) continue;
+        const FString Limb = Spec.Num()==6 ? Spec[5] : FString();
+        const bool bLeg = Limb==TEXT("l") || Limb==TEXT("r");
+        const bool bArm = Limb==TEXT("a") || Limb==TEXT("b");
+        const FVector Pivot = FVector::UpVector * (bLeg ? 86. : bArm ? 139. : 0.);
+        USceneComponent* Joint = Attach<USceneComponent>(this,Origin);
+        Joint->RegisterComponent();
+        FWalker& Walk = Walkers.AddDefaulted_GetRef();
+        Walk.Joint = Joint;
+        Walk.Center = Part->Center + Pivot;
+        Walk.Heading = FMath::DegreesToRadians(FCString::Atod(*Spec[2]));
+        Walk.Along = FVector(FMath::Sin(Walk.Heading), FMath::Cos(Walk.Heading), 0.) * (100.*HalfLength);
+        Walk.Rate = FCString::Atod(*Spec[3]) / HalfLength;
+        Walk.Phase = FCString::Atod(*Spec[4]);
+        Walk.Swing = (Limb==TEXT("l") || Limb==TEXT("b")) ? 17. : (bArm || bLeg) ? -17. : 0.;
+
+        FPart LocalPart = *Part;
+        LocalPart.Center = FVector::ZeroVector;
+        LocalPart.Rotation = FQuat::Identity;
+        const TArray<const FPart*> One = { &LocalPart };
+        AddGeometry(this,Joint,Palette,One,false,false,Pivot);
+    }
+    AnimateCitizens();
     AddSky();
     AddPetals();
+}
+
+void AFrostWorld::AnimateCitizens()
+{
+    const AGameStateBase* Session = GetWorld()->GetGameState();
+    const double Now = Session ? Session->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
+    for (const FWalker& Walk : Walkers)
+    {
+        USceneComponent* Joint = Walk.Joint.Get();
+        if (!Joint) continue;
+        const double Time = Now + Walk.Phase;
+        const double Step = FMath::Sin(Time * 6.);
+        const double Route = Time * Walk.Rate;
+        const double Turn = FMath::Cos(Route) < 0. ? UE_DOUBLE_PI : 0.;
+        const FVector At = Walk.Center + Walk.Along * FMath::Sin(Route)
+            + FVector::UpVector * (2.2 * FMath::Abs(Step));
+        const FQuat Face(FVector::UpVector, Turn-Walk.Heading);
+        const FQuat Stride(FVector::ForwardVector, -FMath::DegreesToRadians(Step*Walk.Swing));
+        Joint->SetRelativeLocationAndRotation(At,Face*Stride);
+    }
 }
 
 void AFrostWorld::ApplyState(const int32* State)
@@ -419,6 +483,18 @@ void AFrostWorld::ApplyState(const int32* State)
     if (!State)
     {
         return;
+    }
+    // The same host-owned bits remove each portcullis and its collision,
+    // including on dedicated servers where no visual groups were built.
+    if (OpenGates != State[216])
+    {
+        OpenGates = State[216];
+        for (const FGate& Gate : Gates)
+        {
+            if (UBoxComponent* Block = Gate.Block.Get())
+                Block->SetCollisionEnabled((OpenGates & Gate.Bit) ? ECollisionEnabled::NoCollision
+                    : ECollisionEnabled::QueryAndPhysics);
+        }
     }
     for (const FCondition& C : Conditions)
     {
@@ -450,7 +526,7 @@ void AFrostWorld::AddSky()
     Sun->SetIntensity(6.4f);
     Sun->SetLightColor(FLinearColor(1.f, 0.64f, 0.34f), true);
     Sun->SetLightSourceAngle(1.5f);
-    Sun->SetDynamicShadowDistanceMovableLight(11500.f);
+    Sun->SetDynamicShadowDistanceMovableLight(15500.f);
     Sun->SetDynamicShadowCascades(4);
     Sun->RegisterComponent();
 
@@ -525,6 +601,7 @@ void AFrostWorld::AddPetals()
 void AFrostWorld::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    AnimateCitizens();
     if (Cars && CarProgress != CarTarget)
     {
         // Smooth network samples. A rejoining warden sees the current rescue.

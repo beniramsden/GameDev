@@ -52,7 +52,8 @@ class Scene:
         assert re.fullmatch('#[a-fA-F0-9]{6}',color), color
         assert all(math.isfinite(a) for a in [x,y,z,w,d,h,yaw,pitch,roll,glow])
         assert min(w,d,h) > 0, (kind,x,y,z,w,d,h)
-        assert not solid or (kind=='box' and pitch==0 and roll==0 and not tag)
+        assert not solid or (kind=='box' and pitch==0 and roll==0 and
+                             (not tag or re.fullmatch(r'N216:(1|2|4|8|16)',tag)))
         def n(x):
             a = round(x,4)
             return int(a) if a==int(a) else a
@@ -77,7 +78,11 @@ def generate():
     props.build(scene)
     ice.build(scene)
     cargo.build(scene)
+    # Move both optical workshops, including every interactive marker, into the canal wards.
+    first_instance, first_target = len(scene.world), len(scene.targets)
     flame.build(scene)
+    for row in scene.world[first_instance:] + scene.targets[first_target:]:
+        row[1] = round(row[1] + (45 if row[1] > 0 else -45), 4)
     data = ROOT / 'Content/Data'
     data.mkdir(exist_ok=True,parents=True)
     missing = {r[0] for r in scene.world if r[0].startswith("m:")} - set(scene.meshes)
