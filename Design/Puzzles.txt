@@ -11,3 +11,7 @@ FrostFlame.h           130 to 142      1024 Mirror Cloister, 2048 Glassworks
 State word 0 is the permanent solved mask. The twin brakes require all eleven other sites (4063). Finishing the third car sets bit 32. Word 1 drives the fifteen-second arrival. Call Campaign::disconnect on loss of a player so paired transient actions do not latch across reconnections.
 
 Each corresponding Tests/*.cpp accepts --trace followed by the integer seed. Tests/campaign.test.mjs shows how to combine traces and includes a premature attempt on the brakes.
+
+Word 216 stores open routes derived from word 0. Masks 3, 83, 147, 3283 and 4063 open Southgate, the west lock, the east lock, all three High Ward entrances and the final court respectively. An open route remains usable after the game ends. Campaign::targetGate controls which clues can be read and which devices accept input.
+
+At the court, word 6 tracks secured cars. Words 88 and 89 hold the two exhibit pages. Players read different records, each file one exhibit, then work their brakes together. Three paired challenges precede the ending. The native host retains the page numbers after a rescue and discards pending filings when restoring a checkpoint.

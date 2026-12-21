@@ -3,8 +3,10 @@ empty '' => static
 R31:2 => visible when s[31]==2; R31:-3 => visible when s[31]==-3 etc. Exact signed int.
 B0:16 => visible when (s[0] & 16) != 0 etc.
 N0:16 => visible when (s[0] & 16) == 0 etc.
-car => translate in meters by (0,-45,-5.4) * smoothstep(clamp(s[1]/150.0,0,1)), where smoothstep(t)=t*t*(3-2*t). Three cablecars in parallel, from y=92 to y=47, same tag. 
+car => translate in meters by (0,-45,-5.4) * smoothstep(clamp(s[1]/150.0,0,1)), where smoothstep(t)=t*t*(3-2*t). Three cablecars in parallel, from y=92 to y=47, same tag.
 p0 / p1 => local player model coordinates, feet at origin facing +X (east).
 p0:L / p0:R legs pivot (0,0,0.86), rotate about local Y (UE X) opposite phases.
 p0:A / p0:B arms pivot (0,0,1.39), rotate about local Y (UE X) opposite the legs, i.e. p0:A opposes p0:L, p0:B opposes p0:R. Same pattern p1:L / p1:R / p1:A / p1:B
-All solids have empty tag. All lights have empty tag. 
+The only tagged solids are N216 gate boxes. Masks 1, 2, 4, 8 and 16 govern the southern, western, eastern, upper and final routes. The upper routes share one mask.
+walk:L:A:S:P marks a moving resident. L is half the walk length, A is heading in degrees, S is speed in metres per second, P is the offset in seconds. The optional lowercase l, r, a or b suffix marks a limb.
+All lights have empty tags.

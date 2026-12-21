@@ -1,23 +1,31 @@
 # Frostwake · The Last Crossing
 
-**[Play with a friend](https://beniramsden.github.io/GameDev/)** · [Windows build guide](BUILD.md) · [Testing and development](RESUME.md)
+**[Play with a friend](https://beniramsden.github.io/GameDev/?v=0.2.0)** · [Windows build guide](BUILD.md) · [Testing and development](RESUME.md)
 
-Three cable cars hang above the gorge. The register lists twenty-six passengers. From the far side, twenty-seven voices answer.
+Duke Ohnepixel sealed Vespera when three cable cars stopped over the gorge. He swears the avalanche did it. Nico, a boy aboard the last car, knows otherwise.
 
-![The market entrance to Vespera, captured in the running browser edition](Design/Images/vespera.png)
+![Southgate, captured in the browser renderer](Design/Images/vespera.png)
 
 You and a friend are the last two wardens on duty. Walk the same streets, follow the evidence and operate machinery together. One can sound the depth of the ice while the other sees fractures in the surface. At Claims Hall you must compare two witnesses' accounts and physically pass the missing heirlooms between you. In the north, one of you reads the crosswind while the other leads a moving hook.
 
-There are eleven sites to explore in any order, then a final rescue at the twin brakes. The layout stays familiar while the clues and several mechanisms change on subsequent expeditions.
+## Five chapters
+
+Begin at **Southgate**. Steam lifts the bolt and the belfry summons the guard. Inside **the Commons**, you can open the western and eastern locks independently. Which side of **the Canal Wards** you visit first is up to you. Follow the light to **the High Ward**, where the people of Vespera can send you the missing documents. At **the Last Crossing**, use what you learned to challenge Ohnepixel and bring the three cars home.
+
+The map grows as gates open. Press **M** and select a completed site to reread its evidence. Each expedition has twelve challenges with clues and mechanisms that vary from run to run.
+
+## Deutsch
+
+Wähle im Hauptmenü unter **Language** die Option **Deutsch**. Jeder Spieler kann seine Sprache selbst wählen. Wählt beide **Online**. Einer startet die Expedition und teilt den Code über Discord. Der andere wählt **Einem Freund beitreten**. Sprecht vor dem Südtor mit Mara. Unter **M** findet ihr die Karte und eure Beweise. Mit **E** und **Q** bedient ihr die Geräte. Im Modus **Allein üben** wechselt ihr mit **V** zwischen den beiden Figuren.
 
 ## Start a game
 
-1. Both players open **[Frostwake](https://beniramsden.github.io/GameDev/)** on desktop browsers with WebGL 2 and hardware acceleration. Start a Discord call or use your preferred voice service.
+1. Both players open **[Frostwake](https://beniramsden.github.io/GameDev/?v=0.2.0)** on desktop browsers with WebGL 2 and hardware acceleration. Start a Discord call or use your preferred voice service.
 2. Leave **Online** selected. One person chooses **Host expedition**. Press **C** to copy an invitation or read out the six-character code.
 3. The second player opens the invitation and selects **Join expedition**, or chooses **Join a friend** and enters the code.
-4. Meet Steward Mara by the market entrance. Press **M** to track a destination. Face someone or stand near a mechanism to see its clues.
+4. Meet Steward Mara to the left of the Southgate road. Press **M** to track a destination. Face someone or stand near a mechanism to see its clues.
 
-A room holds two players. Keep the host's tab open. If a guest disconnects they can rejoin with the same code. To continue a saved run, the host uses **Resume expedition** in the same browser profile and gives the other player the new code. The browser keeps one local save. A new online run replaces the old save at the first completed site.
+Each player can select English or German independently. A room holds two players. Keep the host's tab open. If a guest disconnects they can rejoin with the same code. To continue a saved run, the host uses **Resume expedition** in the same browser profile and gives the other player the new code. The browser keeps one local save. A new online run replaces the old save at the first completed site. Older saves can resume if their completed sites follow the new progression. Both players need v0.2.0.
 
 ## Browser controls
 

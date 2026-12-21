@@ -5,6 +5,6 @@ The Python modules in Tools define a shared right-handed world. One unit is a me
 Run Tools/generate.py to generate the common data. The output consists of the mesh library, instances, targets and the native layout header. Each instance has these fields in order.
 kind, x, y, z, width, depth, height, hex color, yaw, pitch, roll, solid, emission, tag
 
-Basic kinds are centered box, cone, cyl and ball. For a light, width is the radius and depth is the power. Named geometry uses the mesh format in Mesh.txt. Tags are documented in Tags.txt. All colliders are static upright yawed boxes. The wardens have a 34 cm radius, 182 cm body and 162 cm eye height. Their entry points are (-1,-40) and (1,-40).
+Basic kinds are centered box, cone, cyl and ball. For a light, width is the radius and depth is the power. Named geometry uses the mesh format in Mesh.txt. Tags are documented in Tags.txt. Colliders are upright yawed boxes. Seven gate leaves stop colliding when their district opens. The wardens have a 34 cm radius, 182 cm body and 162 cm eye height. Their entry points are (-1,-110) and (1,-110).
 
-Tools/castle.py and architecture.py generate the streets and buildings. Tools/props.py and people.py provide the cast, the original machinery and the rescue. The other paired challenges live in ice.py, cargo.py and flame.py. Check movement routes after any scenery change with node --test Tests/walk.test.mjs.
+Tools/castle.py with architecture.py, districts.py and botany.py generates the streets and buildings. Tools/props.py with people.py and crowd.py provides the cast, the original machinery and the rescue. The other paired challenges live in ice.py, cargo.py and flame.py. Check movement routes after any scenery change with node --test Tests/walk.test.mjs.

@@ -1,6 +1,6 @@
 # Build and verification notes
 
-Start with [the playable browser edition](https://beniramsden.github.io/GameDev/) or [the Unreal Engine 5.5 project](BUILD.md). The public site serves a standalone build from the gh-pages branch. Source lives on main.
+Start with [the playable browser edition](https://beniramsden.github.io/GameDev/) or [the Unreal Engine 5.5 project](BUILD.md). The public site serves a standalone build from the gh-pages branch. The v0.2.0 source branch is `frostwake/vespera-chapters`.
 
 ## Rebuild the browser game
 
@@ -17,9 +17,9 @@ Use a local C++17 compiler, Node and Chromium. Set CHROME to the browser executa
 
 | Command | Coverage |
 |---|---|
-| `npm test` | Native puzzle suites, 124 full WebAssembly solution replays, all 120 orders of the first five challenges, goal reachability, capsule sweeps, relay and local transports |
-| `node Tests/duo.mjs` | Two players physically navigate to the bells, solve from separate clues, verify replicated state, rejoin and resume. Exercises browser sessions without rendering. |
-| `node Tests/play.mjs` | Loads the bundled HTML in Chromium with WebGL 2, checks rendering, navigation, movement, map, switching wardens and menu controls |
+| `npm test` | Native puzzle suites, 124 full WebAssembly solution replays, 123 distinct chapter routes, 1,680 native checkpoint restores, German clues, seven gate states, goal reachability, capsule sweeps, relay and local transports |
+| `node Tests/duo.mjs` | Two players physically navigate to the bells and the Foundry, solve from separate clues, check Southgate collision, rejoin and resume. Exercises browser sessions without rendering. |
+| `node Tests/play.mjs` | Loads the bundled HTML in Chromium with WebGL 2, checks rendering, English and German UI, navigation, movement, map, switching wardens and menu controls |
 | `node Tests/invite.mjs` | Opens a room link, verifies code prefilling and the host copy control |
 | `python -m unittest discover -s Tests` | Windows packaging orchestration using simulated engine commands, scene validation and failure handling |
 | `c++ -std=c++17 -O2 Tests/checkpoint.cpp -o checkpoint` | Run the resulting binary to test native save validation. See the test file for full replay options. |
