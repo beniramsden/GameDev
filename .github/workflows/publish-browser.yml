@@ -1,0 +1,37 @@
+name: Build and publish Frostwake browser edition
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: frostwake-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Prepare GitHub Pages
+        run: |
+          mkdir -p dist
+          cp Frostwake.html dist/index.html
+          cp Frostwake.html dist/Frostwake.html
+          cp README.md dist/README.txt
+          cd dist
+          zip -q Frostwake-Web.zip Frostwake.html
+      - name: Publish only after tests and build pass
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
+          keep_files: false

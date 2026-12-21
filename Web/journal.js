@@ -1,7 +1,8 @@
+import {translate} from './i18n.js';
 export function createJournal(sites,targets,obstacles,choose){
   const $=s=>document.getElementById(s);
   const canvas=$('paper'),ctx=canvas.getContext('2d');
-  let current=0;
+  let current=0, openGates=0;
   const xy=(e,x,y)=>{e.style.left=(50+x/1.32)+'%';e.style.top=(50-y/1.15)+'%'};
   ctx.fillStyle='#172f30';ctx.fillRect(0,0,1320,1150);
   ctx.save();ctx.translate(660,575);ctx.scale(10,-10);
@@ -31,7 +32,7 @@ export function createJournal(sites,targets,obstacles,choose){
   const buttons=sites.map((site,i)=>{
     const make=(where,style,title)=>{
       const b=document.createElement('button');b.textContent=title;b.className=style;b.title=site.name;
-      b.onclick=()=>{choose(i);current=i;refresh(lastMask)};$(where).append(b);return b;
+      b.onclick=()=>{if(site.requires&&!(openGates&site.requires))return;choose(i);current=i;refresh(lastMask)};$(where).append(b);return b;
     };
     const pin=make('pins','pin',i+1); xy(pin,site.x,site.y);
     return [pin,make('places','',site.name)];
@@ -41,17 +42,18 @@ export function createJournal(sites,targets,obstacles,choose){
     lastMask=mask;
     let n=0;
     buttons.forEach(([p,b],i)=>{
-      const done=!!(sites[i].bit&mask);
+      const done=!!(sites[i].bit&mask),locked=!!(sites[i].requires&&!(openGates&sites[i].requires));
       if(done) n++;
-      for(const node of [b,p]){node.classList.toggle('active',i===current);node.classList.toggle('done',done)}
-      b.textContent=(done?'✓':i+1)+'   '+sites[i].name;
+      for(const node of [b,p]){node.classList.toggle('active',i===current);node.classList.toggle('done',done);node.classList.toggle('locked',locked);node.disabled=locked}
+      b.textContent=(locked?'🔒':done?'✓':i+1)+'   '+sites[i].name;
     });
-    $('summary').textContent=n+' of 12 complete';
+    $('summary').textContent=translate(n+' of 12 complete');
     const t=sites[current],won=mask&t.bit;
     $('record').textContent=t.name+(won?' · Evidence':'');
-    $('entry').textContent=won?t.evidence:t.mission;
+    $('entry').textContent=t.requires&&!(openGates&t.requires)?'This district is sealed. Restore the earlier chapters to open its gates.':won?t.evidence:t.mission;
   }
-  function update(people,who,together,mask){
+  function update(people,who,together,mask,gates){
+    if(gates!==undefined&&gates!==openGates){openGates=gates;refresh(lastMask)}
     if(mask!==undefined && lastMask!==mask)refresh(mask);
     const overlap=together&&Math.hypot(people[0].x-people[1].x,people[0].y-people[1].y)<13;
     people.forEach((p,i)=>{
@@ -62,7 +64,8 @@ export function createJournal(sites,targets,obstacles,choose){
       el.textContent=i===who?'▲ You':i?'● Frost':'● Ember';
     });
   }
-  return {open(mask,selected,who){
+  return {open(mask,selected,who,gates=0){
+    openGates=gates;
     current=selected;refresh(mask);$('atlas').hidden=false;
     $('mapRole').textContent=who?'You are Frost':'You are Ember';
   },update};
