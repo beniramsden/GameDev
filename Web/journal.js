@@ -1,3 +1,4 @@
+import {translate} from './i18n.js';
 export function createJournal(sites,targets,obstacles,choose){
   const $=s=>document.getElementById(s);
   const canvas=$('paper'),ctx=canvas.getContext('2d');
@@ -46,7 +47,7 @@ export function createJournal(sites,targets,obstacles,choose){
       for(const node of [b,p]){node.classList.toggle('active',i===current);node.classList.toggle('done',done)}
       b.textContent=(done?'✓':i+1)+'   '+sites[i].name;
     });
-    $('summary').textContent=n+' of 12 complete';
+    $('summary').textContent=translate(n+' of 12 complete');
     const t=sites[current],won=mask&t.bit;
     $('record').textContent=t.name+(won?' · Evidence':'');
     $('entry').textContent=won?t.evidence:t.mission;
